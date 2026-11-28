@@ -17,8 +17,20 @@ info:
     Everything here is read-only and needs the monitor read permission. The counts are meant to be
     read against each other: the workspace graph is authoritative, and the search index disagreeing
     with it is how a half-finished reindex shows itself.
+
+    The log listings under `/logs/explorer` and `/logs/usage` page by `limit` and `offset`. The
+    limit defaults to 100 and may be at most 500; a larger one is refused with 400. Each page
+    carries CEDAR's paging envelope: `request`, `totalCount`, `currentOffset` and `paging`, the
+    links to the first, previous, next and last pages. The raw request and Cypher logs stop
+    counting at a ceiling. Their pages then carry `countCapped` as true, `totalCount` is a lower
+    bound, and there is no `last` link.
+
+    The raw rows of `POST /logs/query` are the exception. They are a keyset walk rather than an
+    offset-paged listing and do not use the envelope. A page's `nextCursor`, of the form
+    `"<iso-8601 instant>,<row id>"`, is sent back as `cursor` to read the next page, and its limit
+    may be up to 2000.
   title: CEDAR Monitor Server API
-  version: 2.9.37
+  version: 2.9.38
 paths:
   /:
     get:
@@ -33,52 +45,6 @@ paths:
       summary: Describe this CEDAR service
       tags:
       - Service
-  /command/resource-id-lookup:
-    get:
-      description: "Take anything that might name a CEDAR artifact — an identifier,\
-        \ an IRI, a URL from the workbench, a path with a query string — and report\
-        \ the artifact identifier it resolves to, and how that was arrived at. Written\
-        \ for reading a support ticket or a log line, where what arrives is whatever\
-        \ a user pasted. Always answers 200: a string that resolves to nothing is\
-        \ a finding, not a failed request, and the body says so."
-      operationId: lookUpResource
-      parameters:
-      - description: The string to resolve. Leading and trailing space is trimmed;
-          the sanitized form is echoed in the response.
-        in: query
-        name: input
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ResourceIdLookup"
-          description: "What the input resolved to, and how"
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-      security:
-      - api_key: []
-      summary: Work out which artifact a string refers to
-      tags:
-      - Diagnostics
   /environment-model/declarations:
     get:
       description: "The static declaration table for the frontends, the admin and\
@@ -142,7 +108,40 @@ paths:
         does not define
       tags:
       - Environment model
-  /health-check/{server}:
+  /healthcheck:
+    get:
+      operationId: healthCheck_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: Every health check passed
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: At least one health check failed
+      security:
+      - api_key: []
+      summary: Run this service's health checks
+      tags:
+      - Service diagnostics
+  /healthcheck/{server}:
     get:
       description: "Proxy the named server's health check. The status and body are\
         \ the other server's own, so a 500 here can mean that server is unhealthy\
@@ -189,39 +188,6 @@ paths:
       summary: Get another server's health check
       tags:
       - Health checks
-  /healthcheck:
-    get:
-      operationId: healthCheck_1
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: object
-          description: Every health check passed
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Forbidden
-        "500":
-          content:
-            application/json:
-              schema:
-                type: object
-          description: At least one health check failed
-      security:
-      - api_key: []
-      summary: Run this service's health checks
-      tags:
-      - Service diagnostics
   /host/disk:
     get:
       description: "Room left on the filesystems CEDAR writes to, plus the largest\
@@ -445,6 +411,120 @@ paths:
       summary: Report JVM thread counts
       tags:
       - Service diagnostics
+  /jobs:
+    get:
+      description: "Relay the resource server's job listing: its search index rebuilds\
+        \ and value sets ontology imports, newest first, so the first job of a kind\
+        \ is the one running now or the one that ran last. For a rebuild, each job\
+        \ says how far it got: the phase, the count against its total, the breakdown\
+        \ by resource type, the rate it is achieving and an estimate of when it will\
+        \ finish."
+      operationId: listJobs
+      parameters:
+      - description: "Return only jobs of this kind: search-index or value-sets-import.\
+          \ Omit it for both."
+        in: query
+        name: kind
+        schema:
+          type: string
+      - description: "How many jobs to return, from 1 to 500. Defaults to 100."
+        in: query
+        name: limit
+        schema:
+          type: integer
+          format: int32
+      - description: How many jobs to skip. Defaults to 0.
+        in: query
+        name: offset
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobPage"
+          description: One page of jobs
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The kind is not one the resource server runs, or the limit\
+            \ or offset is out of range"
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: List the resource server's jobs
+      tags:
+      - Jobs
+  /jobs/{id}:
+    get:
+      description: "Relay the resource server's status of one job, named by the identifier\
+        \ its command returned. A rebuild the server did not survive is reported as\
+        \ INTERRUPTED with the progress of its last heartbeat."
+      operationId: getJob
+      parameters:
+      - description: "Job identifier, as returned when the job was queued."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStatus"
+          description: The job and its current state
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: No job answers to this identifier
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: Get the status of one of the resource server's jobs
+      tags:
+      - Jobs
   /logs/boards:
     get:
       description: "The catalogue of predefined questions, each one a saved query\
@@ -543,7 +623,8 @@ paths:
         name: to
         schema:
           type: string
-      - description: How many rows to return. Defaults to 100 and is capped at 500.
+      - description: "How many rows to return, from 1 to 500. Defaults to 100. The\
+          \ answer is a single page; a limit outside the range is refused."
         in: query
         name: limit
         schema:
@@ -561,8 +642,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: "A bound was not an ISO-8601 instant, or `from` was not before\
-            \ `to`"
+          description: "A bound was not an ISO-8601 instant, `from` was not before\
+            \ `to`, or `limit` was outside 1 to 500"
         "401":
           content:
             application/json:
@@ -606,7 +687,7 @@ paths:
       - description: Keep only statements that took at least this many milliseconds.
           Zero and negative values are treated as no filter.
         in: query
-        name: minDurationMs
+        name: min_duration_ms
         schema:
           type: integer
           format: int64
@@ -637,7 +718,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: The limit or offset is out of range
+          description: "The limit or offset is out of range, or the request sent minDurationMs,\
+            \ which min_duration_ms replaced"
         "401":
           content:
             application/json:
@@ -800,7 +882,7 @@ paths:
       - description: Keep only requests whose handler took at least this many milliseconds.
           Zero and negative values are treated as no filter.
         in: query
-        name: minDurationMs
+        name: min_duration_ms
         schema:
           type: integer
           format: int64
@@ -831,7 +913,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: The limit or offset is out of range
+          description: "The limit or offset is out of range, or the request sent minDurationMs,\
+            \ which min_duration_ms replaced"
         "401":
           content:
             application/json:
@@ -931,10 +1014,16 @@ paths:
         \ a spec naming a column the engine does not know is rejected rather than\
         \ run. An empty `groupBy` returns raw rows newest first, paged by the cursor\
         \ the previous result handed back; a non-empty one returns an aggregate. The\
-        \ result carries its own provenance, so a caller can tell an exact answer\
-        \ from a histogram-approximate one and a complete result from a capped one.\
-        \ It is POST rather than GET because a spec with several filters and a metric\
-        \ list outgrows a URL. Requires the monitor read permission."
+        \ raw rows are a keyset walk rather than an offset-paged listing, so they\
+        \ do not use CEDAR's paging envelope. Their `cursor` is the `\"<iso-8601 instant>,<row\
+        \ id>\"` of the last row already read. Their `limit` defaults to 100 and runs\
+        \ from 1 to 2000. A grouped query returns one page of at most 500 groups,\
+        \ with `limit` defaulting to 100 and running from 1 to 500. A limit outside\
+        \ its range is refused with 400. The result carries its own provenance, so\
+        \ a caller can tell an exact answer from a histogram-approximate one and a\
+        \ complete result from a capped one. It is POST rather than GET because a\
+        \ spec with several filters and a metric list outgrows a URL. Requires the\
+        \ monitor read permission."
       operationId: query
       requestBody:
         content:
@@ -943,7 +1032,9 @@ paths:
               $ref: "#/components/schemas/LogQuerySpec"
         description: "The query to run. Every field is optional and is normalized\
           \ before use: `table` defaults to the request log, `source` selects the\
-          \ raw log tables or the hourly rollups, and `limit` is capped by the engine."
+          \ raw log tables or the hourly rollups, and `limit` defaults to 100. A raw\
+          \ query takes a limit from 1 to 2000 and a grouped query one from 1 to 500;\
+          \ a limit outside that range is refused."
         required: true
       responses:
         "200":
@@ -958,7 +1049,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/CedarError"
           description: "The spec named an unknown table, column, metric or operator,\
-            \ or its cursor could not be read"
+            \ its cursor could not be read, or its limit was outside the range its\
+            \ kind of query takes"
         "401":
           content:
             application/json:
@@ -982,7 +1074,7 @@ paths:
       summary: Run a structured query over the log tables
       tags:
       - Log query
-  /logs/trace/{globalRequestId}:
+  /logs/trace/{id}:
     get:
       description: "One browser request fans out across microservices, so the identifier\
         \ appears on several rows, and that fan-out is what this route shows. It returns\
@@ -997,7 +1089,7 @@ paths:
       - description: The global request identifier to resolve. An identifier no log
           row carries answers 200 with no spans.
         in: path
-        name: globalRequestId
+        name: id
         required: true
         schema:
           type: string
@@ -1005,7 +1097,7 @@ paths:
           capped at 2000. Passing the cap is how a pathological request stays cheap
           to look at.
         in: query
-        name: maxSpans
+        name: max_spans
         schema:
           type: integer
           format: int32
@@ -1021,7 +1113,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: The identifier was blank
+          description: "The identifier was blank, or the request sent maxSpans, which\
+            \ max_spans replaced"
         "401":
           content:
             application/json:
@@ -1067,7 +1160,7 @@ paths:
         name: to
         schema:
           type: string
-      - description: "How many rows to return, from 1 to 500. Defaults to 50."
+      - description: "How many rows to return, from 1 to 500. Defaults to 100."
         in: query
         name: limit
         schema:
@@ -1136,7 +1229,7 @@ paths:
         name: to
         schema:
           type: string
-      - description: "How many rows to return, from 1 to 500. Defaults to 50."
+      - description: "How many rows to return, from 1 to 500. Defaults to 100."
         in: query
         name: limit
         schema:
@@ -1308,7 +1401,7 @@ paths:
         name: to
         schema:
           type: string
-      - description: "How many rows to return, from 1 to 500. Defaults to 50."
+      - description: "How many rows to return, from 1 to 500. Defaults to 100."
         in: query
         name: limit
         schema:
@@ -1439,390 +1532,6 @@ paths:
       summary: Get the depth of each work queue
       tags:
       - Queues
-  /resource/folders:
-    get:
-      description: "Gather what each store holds about one folder into a single answer:\
-        \ the workspace graph's record of it and its path, its computed permissions,\
-        \ and the OpenSearch document. Written for diagnosis rather than for an application:\
-        \ the point is to see the stores side by side, since a folder that behaves\
-        \ oddly usually has one store disagreeing with another. OpenSearch or Keycloak\
-        \ failing to answer leaves its value null and says why under the section's\
-        \ `unavailable`, rather than failing the request. The graph holds the subject\
-        \ itself, so without it the answer is a 503. An identifier nothing knows returns\
-        \ an empty answer with 200."
-      operationId: getFolderInfo
-      parameters:
-      - description: Identifier of the folder to report on.
-        in: query
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FolderDiagnosticReport"
-          description: What each store holds about the folder
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: "The graph, which holds the subject itself, could not be read"
-      security:
-      - api_key: []
-      summary: Get everything CEDAR knows about a folder
-      tags:
-      - Diagnostics
-  /resource/groups:
-    get:
-      description: "Gather what each store holds about one group into a single answer:\
-        \ the workspace graph's record of it and its members. Written for diagnosis\
-        \ rather than for an application: the point is to see the stores side by side,\
-        \ since a group that behaves oddly usually has one store disagreeing with\
-        \ another. OpenSearch or Keycloak failing to answer leaves its value null\
-        \ and says why under the section's `unavailable`, rather than failing the\
-        \ request. The graph holds the subject itself, so without it the answer is\
-        \ a 503. An identifier nothing knows returns an empty answer with 200."
-      operationId: getGroupInfo
-      parameters:
-      - description: Identifier of the group to report on.
-        in: query
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GroupDiagnosticReport"
-          description: What each store holds about the group
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: "The graph, which holds the subject itself, could not be read"
-      security:
-      - api_key: []
-      summary: Get everything CEDAR knows about a group
-      tags:
-      - Diagnostics
-  /resource/template-elements:
-    get:
-      description: "Gather what each store holds about one template element into a\
-        \ single answer: the workspace graph's record of it and its path, the computed\
-        \ report and permissions, and the OpenSearch document. Written for diagnosis\
-        \ rather than for an application: the point is to see the stores side by side,\
-        \ since a template element that behaves oddly usually has one store disagreeing\
-        \ with another. OpenSearch or Keycloak failing to answer leaves its value\
-        \ null and says why under the section's `unavailable`, rather than failing\
-        \ the request. The graph holds the subject itself, so without it the answer\
-        \ is a 503. An identifier nothing knows returns an empty answer with 200."
-      operationId: getTemplateElementInfo
-      parameters:
-      - description: Identifier of the template element to report on.
-        in: query
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ArtifactDiagnosticReport"
-          description: What each store holds about the template element
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: "The graph, which holds the subject itself, could not be read"
-      security:
-      - api_key: []
-      summary: Get everything CEDAR knows about a template element
-      tags:
-      - Diagnostics
-  /resource/template-fields:
-    get:
-      description: "Gather what each store holds about one template field into a single\
-        \ answer: the workspace graph's record of it and its path, the computed report\
-        \ and permissions, and the OpenSearch document. Written for diagnosis rather\
-        \ than for an application: the point is to see the stores side by side, since\
-        \ a template field that behaves oddly usually has one store disagreeing with\
-        \ another. OpenSearch or Keycloak failing to answer leaves its value null\
-        \ and says why under the section's `unavailable`, rather than failing the\
-        \ request. The graph holds the subject itself, so without it the answer is\
-        \ a 503. An identifier nothing knows returns an empty answer with 200."
-      operationId: getTemplateFieldInfo
-      parameters:
-      - description: Identifier of the template field to report on.
-        in: query
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ArtifactDiagnosticReport"
-          description: What each store holds about the template field
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: "The graph, which holds the subject itself, could not be read"
-      security:
-      - api_key: []
-      summary: Get everything CEDAR knows about a template field
-      tags:
-      - Diagnostics
-  /resource/template-instances:
-    get:
-      description: "Gather what each store holds about one template instance into\
-        \ a single answer: the workspace graph's record of it and its path, the computed\
-        \ report and permissions, and the OpenSearch document. Written for diagnosis\
-        \ rather than for an application: the point is to see the stores side by side,\
-        \ since a template instance that behaves oddly usually has one store disagreeing\
-        \ with another. OpenSearch or Keycloak failing to answer leaves its value\
-        \ null and says why under the section's `unavailable`, rather than failing\
-        \ the request. The graph holds the subject itself, so without it the answer\
-        \ is a 503. An identifier nothing knows returns an empty answer with 200."
-      operationId: getTemplateInstanceInfo
-      parameters:
-      - description: Identifier of the template instance to report on.
-        in: query
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ArtifactDiagnosticReport"
-          description: What each store holds about the template instance
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: "The graph, which holds the subject itself, could not be read"
-      security:
-      - api_key: []
-      summary: Get everything CEDAR knows about a template instance
-      tags:
-      - Diagnostics
-  /resource/templates:
-    get:
-      description: "Gather what each store holds about one template into a single\
-        \ answer: the workspace graph's record of it and its path, the computed report\
-        \ and permissions, and the OpenSearch document. Written for diagnosis rather\
-        \ than for an application: the point is to see the stores side by side, since\
-        \ a template that behaves oddly usually has one store disagreeing with another.\
-        \ OpenSearch or Keycloak failing to answer leaves its value null and says\
-        \ why under the section's `unavailable`, rather than failing the request.\
-        \ The graph holds the subject itself, so without it the answer is a 503. An\
-        \ identifier nothing knows returns an empty answer with 200."
-      operationId: getTemplateInfo
-      parameters:
-      - description: Identifier of the template to report on.
-        in: query
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ArtifactDiagnosticReport"
-          description: What each store holds about the template
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: "The graph, which holds the subject itself, could not be read"
-      security:
-      - api_key: []
-      summary: Get everything CEDAR knows about a template
-      tags:
-      - Diagnostics
-  /resource/users:
-    get:
-      description: "Gather what each store holds about one user into a single answer:\
-        \ the workspace graph's record of it, the counts it can reach in each store,\
-        \ its group memberships, and the Keycloak account behind it. Written for diagnosis\
-        \ rather than for an application: the point is to see the stores side by side,\
-        \ since a user that behaves oddly usually has one store disagreeing with another.\
-        \ OpenSearch or Keycloak failing to answer leaves its value null and says\
-        \ why under the section's `unavailable`, rather than failing the request.\
-        \ The graph holds the subject itself, so without it the answer is a 503. An\
-        \ identifier nothing knows returns an empty answer with 200."
-      operationId: getUserInfo
-      parameters:
-      - description: Identifier of the user to report on.
-        in: query
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserDiagnosticReport"
-          description: What each store holds about the user
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller lacks the monitor read permission
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: "The graph, which holds the subject itself, could not be read"
-      security:
-      - api_key: []
-      summary: Get everything CEDAR knows about a user
-      tags:
-      - Diagnostics
   /resources/counts:
     get:
       description: "Report graph, document-store, search-index and Keycloak totals,\
@@ -1908,22 +1617,140 @@ paths:
       summary: Count what the search index holds
       tags:
       - Counts
-  /search-index/job-status:
+  /resources/folders/{id}:
     get:
-      description: "Report the state of each index rebuild, and for one that is running\
-        \ or was running, how far it got: the phase, the count against its total,\
-        \ the breakdown by resource type, the rate it is achieving and an estimate\
-        \ of when it will finish. A rebuild the server did not survive is reported\
-        \ as INTERRUPTED with the progress of its last heartbeat, rather than as though\
-        \ nothing had ever run."
-      operationId: jobStatus
+      description: "Gather what each store holds about one folder into a single answer:\
+        \ the workspace graph's record of it and its path, its computed permissions,\
+        \ and the OpenSearch document. Written for diagnosis rather than for an application:\
+        \ the point is to see the stores side by side, since a folder that behaves\
+        \ oddly usually has one store disagreeing with another. OpenSearch or Keycloak\
+        \ failing to answer leaves its value null and says why under the section's\
+        \ `unavailable`, rather than failing the request. The graph holds the subject\
+        \ itself, so without it the answer is a 503. An identifier nothing knows returns\
+        \ an empty answer with 200."
+      operationId: getFolderInfo
+      parameters:
+      - description: "Identifier of the folder to report on, percent-encoded as one\
+          \ path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/IndexJobStatusByIndex"
-          description: The state of each index
+                $ref: "#/components/schemas/FolderDiagnosticReport"
+          description: What each store holds about the folder
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The graph, which holds the subject itself, could not be read"
+      security:
+      - api_key: []
+      summary: Get everything CEDAR knows about a folder
+      tags:
+      - Diagnostics
+  /resources/groups/{id}:
+    get:
+      description: "Gather what each store holds about one group into a single answer:\
+        \ the workspace graph's record of it and its members. Written for diagnosis\
+        \ rather than for an application: the point is to see the stores side by side,\
+        \ since a group that behaves oddly usually has one store disagreeing with\
+        \ another. OpenSearch or Keycloak failing to answer leaves its value null\
+        \ and says why under the section's `unavailable`, rather than failing the\
+        \ request. The graph holds the subject itself, so without it the answer is\
+        \ a 503. An identifier nothing knows returns an empty answer with 200."
+      operationId: getGroupInfo
+      parameters:
+      - description: "Identifier of the group to report on, percent-encoded as one\
+          \ path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupDiagnosticReport"
+          description: What each store holds about the group
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The graph, which holds the subject itself, could not be read"
+      security:
+      - api_key: []
+      summary: Get everything CEDAR knows about a group
+      tags:
+      - Diagnostics
+  /resources/lookup:
+    get:
+      description: "Take anything that might name a CEDAR artifact — an identifier,\
+        \ an IRI, a URL from the workbench, a path with a query string — and report\
+        \ the artifact identifier it resolves to, and how that was arrived at. Written\
+        \ for reading a support ticket or a log line, where what arrives is whatever\
+        \ a user pasted. Always answers 200: a string that resolves to nothing is\
+        \ a finding, not a failed request, and the body says so."
+      operationId: lookUpResource
+      parameters:
+      - description: The string to resolve. Leading and trailing space is trimmed;
+          the sanitized form is echoed in the response.
+        in: query
+        name: input
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceIdLookup"
+          description: "What the input resolved to, and how"
         "401":
           content:
             application/json:
@@ -1944,24 +1771,311 @@ paths:
           description: Internal server error
       security:
       - api_key: []
-      summary: How far the search index rebuild has got
+      summary: Work out which artifact a string refers to
       tags:
-      - Search index
+      - Diagnostics
+  /resources/template-elements/{id}:
+    get:
+      description: "Gather what each store holds about one template element into a\
+        \ single answer: the workspace graph's record of it and its path, the computed\
+        \ report and permissions, and the OpenSearch document. Written for diagnosis\
+        \ rather than for an application: the point is to see the stores side by side,\
+        \ since a template element that behaves oddly usually has one store disagreeing\
+        \ with another. OpenSearch or Keycloak failing to answer leaves its value\
+        \ null and says why under the section's `unavailable`, rather than failing\
+        \ the request. The graph holds the subject itself, so without it the answer\
+        \ is a 503. An identifier nothing knows returns an empty answer with 200."
+      operationId: getTemplateElementInfo
+      parameters:
+      - description: "Identifier of the template element to report on, percent-encoded\
+          \ as one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactDiagnosticReport"
+          description: What each store holds about the template element
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The graph, which holds the subject itself, could not be read"
+      security:
+      - api_key: []
+      summary: Get everything CEDAR knows about a template element
+      tags:
+      - Diagnostics
+  /resources/template-fields/{id}:
+    get:
+      description: "Gather what each store holds about one template field into a single\
+        \ answer: the workspace graph's record of it and its path, the computed report\
+        \ and permissions, and the OpenSearch document. Written for diagnosis rather\
+        \ than for an application: the point is to see the stores side by side, since\
+        \ a template field that behaves oddly usually has one store disagreeing with\
+        \ another. OpenSearch or Keycloak failing to answer leaves its value null\
+        \ and says why under the section's `unavailable`, rather than failing the\
+        \ request. The graph holds the subject itself, so without it the answer is\
+        \ a 503. An identifier nothing knows returns an empty answer with 200."
+      operationId: getTemplateFieldInfo
+      parameters:
+      - description: "Identifier of the template field to report on, percent-encoded\
+          \ as one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactDiagnosticReport"
+          description: What each store holds about the template field
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The graph, which holds the subject itself, could not be read"
+      security:
+      - api_key: []
+      summary: Get everything CEDAR knows about a template field
+      tags:
+      - Diagnostics
+  /resources/template-instances/{id}:
+    get:
+      description: "Gather what each store holds about one template instance into\
+        \ a single answer: the workspace graph's record of it and its path, the computed\
+        \ report and permissions, and the OpenSearch document. Written for diagnosis\
+        \ rather than for an application: the point is to see the stores side by side,\
+        \ since a template instance that behaves oddly usually has one store disagreeing\
+        \ with another. OpenSearch or Keycloak failing to answer leaves its value\
+        \ null and says why under the section's `unavailable`, rather than failing\
+        \ the request. The graph holds the subject itself, so without it the answer\
+        \ is a 503. An identifier nothing knows returns an empty answer with 200."
+      operationId: getTemplateInstanceInfo
+      parameters:
+      - description: "Identifier of the template instance to report on, percent-encoded\
+          \ as one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactDiagnosticReport"
+          description: What each store holds about the template instance
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The graph, which holds the subject itself, could not be read"
+      security:
+      - api_key: []
+      summary: Get everything CEDAR knows about a template instance
+      tags:
+      - Diagnostics
+  /resources/templates/{id}:
+    get:
+      description: "Gather what each store holds about one template into a single\
+        \ answer: the workspace graph's record of it and its path, the computed report\
+        \ and permissions, and the OpenSearch document. Written for diagnosis rather\
+        \ than for an application: the point is to see the stores side by side, since\
+        \ a template that behaves oddly usually has one store disagreeing with another.\
+        \ OpenSearch or Keycloak failing to answer leaves its value null and says\
+        \ why under the section's `unavailable`, rather than failing the request.\
+        \ The graph holds the subject itself, so without it the answer is a 503. An\
+        \ identifier nothing knows returns an empty answer with 200."
+      operationId: getTemplateInfo
+      parameters:
+      - description: "Identifier of the template to report on, percent-encoded as\
+          \ one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactDiagnosticReport"
+          description: What each store holds about the template
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The graph, which holds the subject itself, could not be read"
+      security:
+      - api_key: []
+      summary: Get everything CEDAR knows about a template
+      tags:
+      - Diagnostics
+  /resources/users/{id}:
+    get:
+      description: "Gather what each store holds about one user into a single answer:\
+        \ the workspace graph's record of it, the counts it can reach in each store,\
+        \ its group memberships, and the Keycloak account behind it. Written for diagnosis\
+        \ rather than for an application: the point is to see the stores side by side,\
+        \ since a user that behaves oddly usually has one store disagreeing with another.\
+        \ OpenSearch or Keycloak failing to answer leaves its value null and says\
+        \ why under the section's `unavailable`, rather than failing the request.\
+        \ The graph holds the subject itself, so without it the answer is a 503. An\
+        \ identifier nothing knows returns an empty answer with 200."
+      operationId: getUserInfo
+      parameters:
+      - description: "Identifier of the user to report on, percent-encoded as one\
+          \ path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDiagnosticReport"
+          description: What each store holds about the user
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the monitor read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "The graph, which holds the subject itself, could not be read"
+      security:
+      - api_key: []
+      summary: Get everything CEDAR knows about a user
+      tags:
+      - Diagnostics
   /search-index/regenerate:
     post:
-      description: "Queue a rebuild of the search index and answer with the job to\
-        \ poll. The rebuild runs for as long as the repository requires — hours, on\
-        \ a large one — while search continues against the existing index. Requires\
-        \ the search reindex permission, which the resource server checks against\
-        \ the caller's own credential; the Monitor adds no authority of its own."
+      description: "Queue a rebuild of the search index and answer with the job, and\
+        \ a Location naming it under /jobs, which this server relays. The rebuild\
+        \ runs for as long as the repository requires — hours, on a large one — while\
+        \ search continues against the existing index. Requires the search reindex\
+        \ permission, which the resource server checks against the caller's own credential;\
+        \ the Monitor adds no authority of its own."
       operationId: regenerate
       responses:
         "202":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/IndexJobStatus"
+                $ref: "#/components/schemas/JobStatus"
           description: The rebuild was queued
+          headers:
+            Location:
+              description: Where to poll this job's status.
+              schema:
+                type: string
+              style: simple
         "401":
           content:
             application/json:
@@ -3121,63 +3235,6 @@ components:
         scope:
           type: string
           description: Which host the report covers.
-    IndexJobStatus:
-      type: object
-      additionalProperties: false
-      description: |
-        What became of the most recent rebuild of one index, or that none has run since this server
-        started. `deadlineAt` and `overdue` describe a running job and are empty otherwise.
-      properties:
-        command:
-          type: string
-          description: The command that started the job.
-          nullable: true
-        deadlineAt:
-          type: string
-          format: date-time
-          nullable: true
-        failure:
-          type: string
-          description: "What went wrong, when the state is FAILED or INTERRUPTED."
-          nullable: true
-        finishedAt:
-          type: string
-          format: date-time
-          nullable: true
-        jobId:
-          type: string
-          nullable: true
-        overdue:
-          type: boolean
-        progress:
-          allOf:
-          - $ref: "#/components/schemas/IndexingProgress"
-          description: |
-            How far this job got. Present for a job that is running and for one that has finished,
-            failed or was interrupted; absent for an index no job has run over.
-          nullable: true
-        startedAt:
-          type: string
-          format: date-time
-          nullable: true
-        state:
-          type: string
-          enum:
-          - IDLE
-          - RUNNING
-          - COMPLETE
-          - FAILED
-          - ABANDONED
-          - INTERRUPTED
-      required:
-      - overdue
-      - state
-    IndexJobStatusByIndex:
-      type: object
-      additionalProperties:
-        $ref: "#/components/schemas/IndexJobStatus"
-      description: "The state of each index a rebuild can contend over, keyed by the\
-        \ index name."
     IndexingProgress:
       type: object
       additionalProperties: false
@@ -3273,6 +3330,135 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EndpointStat"
+    JobPage:
+      type: object
+      additionalProperties: false
+      description: "One page of the jobs a server knows, newest first."
+      properties:
+        currentOffset:
+          type: integer
+          format: int64
+          description: The offset of the first job on this page
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobStatus"
+        paging:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Links to the first, previous, next and last pages, keyed by\
+            \ relation. A relation with no page is absent."
+        request:
+          $ref: "#/components/schemas/JobPageRequest"
+        totalCount:
+          type: integer
+          format: int64
+          description: How many jobs the filter admits
+      required:
+      - currentOffset
+      - jobs
+      - paging
+      - request
+      - totalCount
+    JobPageRequest:
+      type: object
+      additionalProperties: false
+      description: "The page that was asked for, after defaults were applied"
+      properties:
+        limit:
+          type: integer
+          format: int32
+        offset:
+          type: integer
+          format: int32
+      required:
+      - limit
+      - offset
+    JobStatus:
+      type: object
+      additionalProperties: false
+      description: |
+        One job, in the shape every CEDAR server that runs jobs reports it in. `deadlineAt` and
+        `overdue` describe a running job and are empty otherwise. The properties after `failure`
+        belong to one kind of job each and are absent for the others.
+      properties:
+        command:
+          type: string
+          description: The command that started the job.
+          nullable: true
+        deadlineAt:
+          type: string
+          format: date-time
+          description: When a running job that reports nothing more will be believed
+            to have stopped.
+          nullable: true
+        failure:
+          type: string
+          description: "What went wrong, when the state is FAILED, ABANDONED or INTERRUPTED."
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        importStatus:
+          type: string
+          description: A value sets import's state under the name the caDSR ingestor
+            reads.
+          enum:
+          - NOT_YET_INITIATED
+          - IN_PROGRESS
+          - COMPLETE
+          - ERROR
+        jobId:
+          type: string
+        kind:
+          type: string
+          enum:
+          - search-index
+          - value-sets-import
+          - inclusion-subgraph
+        overdue:
+          type: boolean
+        progress:
+          allOf:
+          - $ref: "#/components/schemas/IndexingProgress"
+          description: How far a search index rebuild got.
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        state:
+          type: string
+          description: |
+            ABANDONED is a job whose claim was reset with `POST /jobs/{id}/reset`, which may still be
+            running. INTERRUPTED is a job the server did not survive.
+          enum:
+          - QUEUED
+          - RUNNING
+          - COMPLETE
+          - FAILED
+          - ABANDONED
+          - INTERRUPTED
+        submittedAt:
+          type: string
+          format: date-time
+          description: When an inclusion-subgraph regeneration was asked for.
+        unreadableArtifacts:
+          type: array
+          description: |
+            The artifacts a completed inclusion-subgraph regeneration left as they were because the
+            artifact server answered something other than 200 for them. Their inclusion arcs were
+            neither refreshed nor removed. Empty when every artifact was read; null until the job
+            completes.
+          items:
+            type: string
+          nullable: true
+      required:
+      - jobId
+      - kind
+      - overdue
+      - state
     LogDirectoryReport:
       type: object
       additionalProperties: false

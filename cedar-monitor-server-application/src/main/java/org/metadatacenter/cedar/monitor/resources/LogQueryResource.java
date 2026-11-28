@@ -35,11 +35,20 @@ import org.metadatacenter.server.logging.query.LogQuerySpec;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
 import org.metadatacenter.util.http.CedarError;
 import org.metadatacenter.util.http.CedarResponse;
+import org.metadatacenter.util.http.PagedQuery;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
+
+import static org.metadatacenter.constant.CedarPathParameters.PP_COLUMN;
+import static org.metadatacenter.constant.CedarPathParameters.PP_ID;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_FROM;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_LIMIT;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_MAX_SPANS;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_TABLE;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_TO;
 
 /**
  * Structured query engine over the log tables — the one backend the Explorer, the pivot view and every
@@ -83,7 +92,12 @@ public class LogQueryResource extends AbstractMonitorResource {
           + "on. The body is a structured spec rather than SQL text: column names are resolved against an "
           + "allowlist and values are bound, so a spec naming a column the engine does not know is rejected "
           + "rather than run. An empty `groupBy` returns raw rows newest first, paged by the cursor the "
-          + "previous result handed back; a non-empty one returns an aggregate. The result carries its own "
+          + "previous result handed back; a non-empty one returns an aggregate. The raw rows are a keyset walk "
+          + "rather than an offset-paged listing, so they do not use CEDAR's paging envelope. Their `cursor` is the "
+          + "`\"<iso-8601 instant>,<row id>\"` of the last row already read. Their `limit` defaults to 100 and "
+          + "runs from 1 to 2000. A grouped query returns one page of at most 500 groups, with `limit` "
+          + "defaulting to 100 and running from 1 to 500. A limit outside its range is refused with 400. The "
+          + "result carries its own "
           + "provenance, so a caller can tell an exact answer from a histogram-approximate one and a "
           + "complete result from a capped one. It is POST rather than GET because a spec with several "
           + "filters and a metric list outgrows a URL. Requires the monitor read permission.")
@@ -91,7 +105,8 @@ public class LogQueryResource extends AbstractMonitorResource {
       @ApiResponse(responseCode = "200", description = "The columns, the rows and the result's provenance",
           content = @Content(schema = @Schema(implementation = QueryResult.class))),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)),
-          description = "The spec named an unknown table, column, metric or operator, or its cursor could not be read"),
+          description = "The spec named an unknown table, column, metric or operator, its cursor could not be "
+              + "read, or its limit was outside the range its kind of query takes"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
@@ -100,7 +115,8 @@ public class LogQueryResource extends AbstractMonitorResource {
       @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
           description = "The query to run. Every field is optional and is normalized before use: `table` "
               + "defaults to the request log, `source` selects the raw log tables or the hourly rollups, and "
-              + "`limit` is capped by the engine.",
+              + "`limit` defaults to 100. A raw query takes a limit from 1 to 2000 and a grouped query one "
+              + "from 1 to 500; a limit outside that range is refused.",
           content = @Content(schema = @Schema(implementation = LogQuerySpec.class)))
       LogQuerySpec spec) throws CedarException {
     authorize(buildRequestContext());
@@ -114,7 +130,7 @@ public class LogQueryResource extends AbstractMonitorResource {
   /** Distinct values + counts for one dimension, for the filter dropdowns. */
   @GET
   @Timed
-  @Path("/facets/{column}")
+  @Path("/facets/{" + PP_COLUMN + "}")
   @UnitOfWork
   @Operation(summary = "List the distinct values of one column, with their counts",
       description = "What a filter dropdown needs: every value the column took over the range, most frequent "
@@ -131,14 +147,14 @@ public class LogQueryResource extends AbstractMonitorResource {
   })
   public Response facet(
       @Parameter(description = "The column to enumerate, named as the coverage route names it.", required = true)
-      @PathParam("column") String column,
+      @PathParam(PP_COLUMN) String column,
       @Parameter(description = "Which log table to read. Defaults to the request log.")
-      @QueryParam("table") String table,
+      @QueryParam(QP_TABLE) String table,
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to 24 hours "
           + "before the upper bound.")
-      @QueryParam("from") String from,
+      @QueryParam(QP_FROM) String from,
       @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
-      @QueryParam("to") String to) throws CedarException {
+      @QueryParam(QP_TO) String to) throws CedarException {
     authorize(buildRequestContext());
     try {
       Instant toI = to == null ? Instant.now() : Instant.parse(to);
@@ -193,7 +209,7 @@ public class LogQueryResource extends AbstractMonitorResource {
    */
   @GET
   @Timed
-  @Path("/trace/{globalRequestId}")
+  @Path("/trace/{" + PP_ID + "}")
   @UnitOfWork
   @Operation(summary = "Resolve one global request identifier into a distributed trace",
       description = "One browser request fans out across microservices, so the identifier appears on several "
@@ -206,7 +222,7 @@ public class LogQueryResource extends AbstractMonitorResource {
       @ApiResponse(responseCode = "200", description = "The spans of the request and their cross-table totals",
           content = @Content(schema = @Schema(implementation = TraceResult.class))),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)),
-          description = "The identifier was blank"),
+          description = "The identifier was blank, or the request sent maxSpans, which max_spans replaced"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
@@ -214,11 +230,12 @@ public class LogQueryResource extends AbstractMonitorResource {
   public Response trace(
       @Parameter(description = "The global request identifier to resolve. An identifier no log row carries "
           + "answers 200 with no spans.", required = true)
-      @PathParam("globalRequestId") String globalRequestId,
+      @PathParam(PP_ID) String globalRequestId,
       @Parameter(description = "How many spans to return per log table. Defaults to 500 and is capped at "
           + "2000. Passing the cap is how a pathological request stays cheap to look at.")
-      @QueryParam("maxSpans") Integer maxSpans) throws CedarException {
+      @QueryParam(QP_MAX_SPANS) Integer maxSpans) throws CedarException {
     authorize(buildRequestContext());
+    refuseRenamedParameter("maxSpans", QP_MAX_SPANS);
     try {
       int cap = (maxSpans == null || maxSpans <= 0) ? DEFAULT_MAX_SPANS : Math.min(maxSpans, MAX_SPANS);
       return Response.ok().entity(dao.trace(globalRequestId, cap)).build();
@@ -247,7 +264,8 @@ public class LogQueryResource extends AbstractMonitorResource {
       @ApiResponse(responseCode = "200", description = "One row per handler, slowest in total first",
           content = @Content(schema = @Schema(implementation = QueryResult.class))),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)),
-          description = "A bound was not an ISO-8601 instant, or `from` was not before `to`"),
+          description = "A bound was not an ISO-8601 instant, `from` was not before `to`, or `limit` was "
+              + "outside 1 to 500"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
@@ -255,20 +273,24 @@ public class LogQueryResource extends AbstractMonitorResource {
   public Response dbShare(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
           + "before the upper bound.")
-      @QueryParam("from") String from,
+      @QueryParam(QP_FROM) String from,
       @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
-      @QueryParam("to") String to,
-      @Parameter(description = "How many rows to return. Defaults to 100 and is capped at 500.")
-      @QueryParam("limit") Integer limit) throws CedarException {
+      @QueryParam(QP_TO) String to,
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100. The answer is a "
+          + "single page; a limit outside the range is refused.")
+      @QueryParam(QP_LIMIT) Integer limit) throws CedarException {
     authorize(buildRequestContext());
+    PagedQuery.refusePageNumbers(uriInfo.getQueryParameters(), PagedQuery.pageNumbersWithdrawn(100, 500));
     try {
       Instant toI = to == null ? Instant.now() : Instant.parse(to);
       Instant fromI = from == null ? toI.minus(Duration.ofDays(7)) : Instant.parse(from);
       if (!fromI.isBefore(toI)) {
         throw new IllegalArgumentException("'from' must be before 'to'.");
       }
-      int cap = (limit == null || limit <= 0) ? 100 : Math.min(limit, 500);
-      return Response.ok().entity(dao.dbTimeShare(fromI, toI, cap)).build();
+      if (limit != null && (limit < 1 || limit > 500)) {
+        throw new IllegalArgumentException("db-share returns 1 to 500 rows; 'limit' was " + limit + ".");
+      }
+      return Response.ok().entity(dao.dbTimeShare(fromI, toI, limit == null ? 100 : limit)).build();
     } catch (DateTimeParseException e) {
       return badRequest(new IllegalArgumentException(
           "from/to must be ISO-8601 instants: " + e.getParsedString()));

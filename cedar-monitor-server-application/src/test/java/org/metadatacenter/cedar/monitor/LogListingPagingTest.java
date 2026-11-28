@@ -205,7 +205,7 @@ public class LogListingPagingTest {
     seedRequests(9, "/folders/", 0);
     seedRequests(6, "/templates/", 100);
 
-    JsonNode page = get("/logs/explorer/requests?q=templates&limit=4&minDurationMs=0");
+    JsonNode page = get("/logs/explorer/requests?q=templates&limit=4&min_duration_ms=0");
 
     assertEquals(6, page.get("totalCount").asLong());
     for (JsonNode row : page.get("requests")) {
@@ -213,7 +213,7 @@ public class LogListingPagingTest {
     }
     String next = page.get("paging").get("next").asText();
     assertEquals("templates", param(next, "q"));
-    assertEquals("0", param(next, "minDurationMs"));
+    assertEquals("0", param(next, "min_duration_ms"));
     assertEquals("4", param(next, "offset"));
     assertEquals(2, get(pathOf(next)).get("requests").size());
   }
@@ -223,7 +223,7 @@ public class LogListingPagingTest {
     seedRequests(5, "/fast/", 0);
     seedRequestsWithDuration(3, "/slow/", 5_000_000_000L);
 
-    JsonNode page = get("/logs/explorer/requests?minDurationMs=1000");
+    JsonNode page = get("/logs/explorer/requests?min_duration_ms=1000");
 
     assertEquals(3, page.get("totalCount").asLong());
     assertEquals(3, page.get("requests").size());
@@ -249,6 +249,53 @@ public class LogListingPagingTest {
     assertEquals(400, status("/logs/explorer/requests?offset=10001"));
     assertEquals(200, status("/logs/explorer/requests?offset=10000"));
     assertEquals(200, status("/logs/explorer/requests?limit=500"));
+  }
+
+  @Test
+  public void aPageNumberParameterIsRefusedNamingIt() throws Exception {
+    for (String route : List.of("/logs/explorer/requests", "/logs/explorer/cypher")) {
+      for (String name : List.of("page", "pageSize", "page_size")) {
+        HttpResponse<String> response = send(route + "?" + name + "=2");
+        assertEquals(400, response.statusCode(), route + " " + name + " -> " + response.body());
+        assertEquals("2", JsonMapper.STRICT_MAPPER.readTree(response.body()).path("parameters").path(name)
+            .asText(null), route + " " + name + " -> " + response.body());
+      }
+    }
+  }
+
+  /**
+   * The duration filter and the span cap were renamed onto snake_case. An old name is refused rather
+   * than ignored, since ignoring it would answer without the filter the caller asked for.
+   */
+  @Test
+  public void aParameterUnderItsOldNameIsRefusedNamingIt() throws Exception {
+    Map<String, String> retired = new LinkedHashMap<>();
+    retired.put("/logs/explorer/requests?minDurationMs=1000", "minDurationMs");
+    retired.put("/logs/explorer/cypher?minDurationMs=1000", "minDurationMs");
+    retired.put("/logs/trace/req-1?maxSpans=1000", "maxSpans");
+    for (Map.Entry<String, String> entry : retired.entrySet()) {
+      HttpResponse<String> response = send(entry.getKey());
+      assertEquals(400, response.statusCode(), entry.getKey() + " -> " + response.body());
+      assertEquals("1000", JsonMapper.STRICT_MAPPER.readTree(response.body()).path("parameters")
+          .path(entry.getValue()).asText(null), entry.getKey() + " -> " + response.body());
+    }
+  }
+
+  @Test
+  public void theTraceCapsItsSpansAtMaxSpans() throws Exception {
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (int i = 0; i < 3; i++) {
+      Map<String, Object> row = requestRow("/templates/", NOW.minusSeconds(i), 1_000_000L);
+      row.put("globalRequestId", "trace-capped");
+      rows.add(row);
+    }
+    insert("log_request", rows);
+
+    JsonNode trace = get("/logs/trace/trace-capped?max_spans=2");
+
+    assertEquals(2, trace.get("spans").size());
+    assertTrue(trace.get("truncated").asBoolean(), trace.toString());
+    assertFalse(get("/logs/trace/trace-capped").get("truncated").asBoolean());
   }
 
   // ---- raw Cypher log --------------------------------------------------------------------------
@@ -368,16 +415,17 @@ public class LogListingPagingTest {
   }
 
   @Test
-  public void usageDefaultsToFiftyRows() throws Exception {
-    for (int e = 0; e < 55; e++) {
+  public void usageDefaultsToOneHundredRows() throws Exception {
+    for (int e = 0; e < 105; e++) {
       seedRequestHourly(SEED_HOUR, "Resource" + e, 1);
     }
     String range = RANGE;
 
     JsonNode page = get("/logs/usage/endpoints?" + range);
 
-    assertEquals(50, page.get("endpoints").size());
-    assertEquals(55, page.get("totalCount").asLong());
+    assertEquals(100, page.get("endpoints").size());
+    assertEquals(100, page.get("request").get("limit").asInt());
+    assertEquals(105, page.get("totalCount").asLong());
   }
 
   @Test
@@ -412,8 +460,44 @@ public class LogListingPagingTest {
   @Test
   public void usageRefusesOutOfRangePaging() throws Exception {
     assertEquals(400, status("/logs/usage/endpoints?limit=501"));
+    assertEquals(400, status("/logs/usage/cypher?limit=501"));
+    assertEquals(400, status("/logs/usage/users?limit=501"));
     assertEquals(400, status("/logs/usage/cypher?limit=0"));
     assertEquals(400, status("/logs/usage/users?offset=-5"));
+  }
+
+  @Test
+  public void usageAcceptsALimitOf500() throws Exception {
+    String range = RANGE;
+    assertEquals(200, status("/logs/usage/endpoints?limit=500&" + range));
+    assertEquals(200, status("/logs/usage/cypher?limit=500&" + range));
+    assertEquals(200, status("/logs/usage/users?limit=500&" + range));
+  }
+
+  // ---- structured query ------------------------------------------------------------------------
+
+  @Test
+  public void aGroupedQueryAcceptsALimitOf500AndRefuses501() throws Exception {
+    assertEquals(200, postQuery(querySpec("[\"component\"]", 500)).statusCode());
+    HttpResponse<String> over = postQuery(querySpec("[\"component\"]", 501));
+    assertEquals(400, over.statusCode(), over.body());
+    assertTrue(over.body().contains("1 to 500"), over.body());
+  }
+
+  @Test
+  public void aRawQueryAcceptsALimitOf2000AndRefuses2001RatherThanLoweringIt() throws Exception {
+    HttpResponse<String> atCap = postQuery(querySpec("[]", 2000));
+    assertEquals(200, atCap.statusCode(), atCap.body());
+    HttpResponse<String> over = postQuery(querySpec("[]", 2001));
+    assertEquals(400, over.statusCode(), over.body());
+    assertTrue(over.body().contains("1 to 2000"), over.body());
+  }
+
+  @Test
+  public void dbShareAcceptsALimitOf500AndRefusesOneOutsideItsRange() throws Exception {
+    assertEquals(200, status("/logs/db-share?limit=500&" + RANGE));
+    assertEquals(400, status("/logs/db-share?limit=501&" + RANGE));
+    assertEquals(400, status("/logs/db-share?limit=0&" + RANGE));
   }
 
   @Test
@@ -445,6 +529,22 @@ public class LogListingPagingTest {
         .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + pathAndQuery))
         .header("Authorization", adminAuthHeader)
         .GET().build();
+    return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private static String querySpec(String groupBy, Integer limit) {
+    String metrics = "[]".equals(groupBy) ? "[]" : "[\"count\"]";
+    return "{\"table\":\"request\",\"from\":\"" + NOW.minus(1, ChronoUnit.DAYS) + "\",\"to\":\"" + NOW
+        + "\",\"groupBy\":" + groupBy + ",\"metrics\":" + metrics
+        + (limit == null ? "" : ",\"limit\":" + limit) + "}";
+  }
+
+  private static HttpResponse<String> postQuery(String spec) throws Exception {
+    HttpRequest request = HttpRequest.newBuilder()
+        .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + "/logs/query"))
+        .header("Authorization", adminAuthHeader)
+        .header("Content-Type", "application/json")
+        .POST(HttpRequest.BodyPublishers.ofString(spec)).build();
     return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
   }
 
