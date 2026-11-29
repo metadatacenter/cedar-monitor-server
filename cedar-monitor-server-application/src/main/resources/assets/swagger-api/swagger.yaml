@@ -45,6 +45,57 @@ paths:
       summary: Describe this CEDAR service
       tags:
       - Service
+  /command/regenerate-search-index:
+    post:
+      description: "Queue a rebuild of the search index and answer with the job, and\
+        \ a Location naming it under /jobs, which this server relays. The rebuild\
+        \ runs for as long as the repository requires — hours, on a large one — while\
+        \ search continues against the existing index. Requires the search reindex\
+        \ permission, which the resource server checks against the caller's own credential;\
+        \ the Monitor adds no authority of its own."
+      operationId: regenerate
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStatus"
+          description: The rebuild was queued
+          headers:
+            Location:
+              description: Where to poll this job's status.
+              schema:
+                type: string
+              style: simple
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller may not rebuild the search index
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: A rebuild is already running
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: Start a full search index rebuild
+      tags:
+      - Search index
   /environment-model/declarations:
     get:
       description: "The static declaration table for the frontends, the admin and\
@@ -2054,57 +2105,6 @@ paths:
       summary: Get everything CEDAR knows about a user
       tags:
       - Diagnostics
-  /search-index/regenerate:
-    post:
-      description: "Queue a rebuild of the search index and answer with the job, and\
-        \ a Location naming it under /jobs, which this server relays. The rebuild\
-        \ runs for as long as the repository requires — hours, on a large one — while\
-        \ search continues against the existing index. Requires the search reindex\
-        \ permission, which the resource server checks against the caller's own credential;\
-        \ the Monitor adds no authority of its own."
-      operationId: regenerate
-      responses:
-        "202":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/JobStatus"
-          description: The rebuild was queued
-          headers:
-            Location:
-              description: Where to poll this job's status.
-              schema:
-                type: string
-              style: simple
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The caller may not rebuild the search index
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: A rebuild is already running
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-      security:
-      - api_key: []
-      summary: Start a full search index rebuild
-      tags:
-      - Search index
   /server-report/{server}/build:
     get:
       description: "The version the named server's environment declares, together\

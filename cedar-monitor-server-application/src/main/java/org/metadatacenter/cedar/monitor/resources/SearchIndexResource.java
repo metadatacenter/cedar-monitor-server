@@ -38,7 +38,7 @@ import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
  * command has always required — the Monitor cannot start a rebuild on behalf of a user who could not
  * have started one themselves.
  */
-@Path("/search-index")
+@Path("/command")
 @Produces(MediaType.APPLICATION_JSON)
 @Tag(name = "Search index")
 @SecurityRequirement(name = "api_key")
@@ -61,7 +61,7 @@ public class SearchIndexResource extends AbstractMonitorResource {
 
   @POST
   @Timed
-  @Path("/regenerate")
+  @Path("/regenerate-search-index")
   @Operation(summary = "Start a full search index rebuild",
       description = "Queue a rebuild of the search index and answer with the job, and a Location naming it "
           + "under /jobs, which this server relays. The rebuild "
