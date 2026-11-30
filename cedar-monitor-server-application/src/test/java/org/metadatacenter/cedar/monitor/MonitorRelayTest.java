@@ -117,7 +117,7 @@ public class MonitorRelayTest {
   void aRebuildIsTheResourceServersToStartOrRefuse(int status, String body) throws Exception {
     answer(status, body);
 
-    HttpResponse<String> response = send(HttpRequest.newBuilder(monitor("/search-index/regenerate"))
+    HttpResponse<String> response = send(HttpRequest.newBuilder(monitor("/command/regenerate-search-index"))
         .header("Content-Type", "application/json")
         .POST(HttpRequest.BodyPublishers.ofString("{}")));
 
