@@ -1,7 +1,9 @@
 package org.metadatacenter.cedar.monitor.resources;
 
 import org.apache.hc.core5.http.ClassicHttpResponse;
-import org.apache.hc.core5.http.HttpEntity;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.metadatacenter.util.json.JsonMapper;
 import org.metadatacenter.bridge.CedarDataServices;
 import org.metadatacenter.cedar.util.dw.CedarMicroserviceResource;
 import org.metadatacenter.config.CedarConfig;
@@ -21,7 +23,7 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.ws.rs.core.Response;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -129,6 +131,31 @@ public abstract class AbstractMonitorResource extends CedarMicroserviceResource 
     }
 
     return render(server, ProxyUtil.proxyGet(serverConfig.getBase() + relativePath, c));
+  }
+
+  /** Relay a page with its links on the caller-facing path, retaining each link's raw query. */
+  protected Response proxyPageToServer(String server, String relativePath, CedarRequestContext c)
+      throws CedarException {
+    Response response = proxyToServer(server, relativePath, c);
+    if (response.getStatus() != 200 || !(response.getEntity() instanceof byte[] body)) return response;
+    try {
+      JsonNode tree = JsonMapper.TOLERANT_MAPPER.readTree(body);
+      if (!(tree instanceof ObjectNode object) || !(object.get("paging") instanceof ObjectNode paging)) {
+        return response;
+      }
+      String ownPath = uriInfo.getAbsolutePath().toString();
+      var links = paging.fields();
+      while (links.hasNext()) {
+        var link = links.next();
+        if (!link.getValue().isTextual()) continue;
+        String query = URI.create(link.getValue().textValue()).getRawQuery();
+        link.setValue(object.textNode(ownPath + (query == null ? "" : "?" + query)));
+      }
+      return Response.fromResponse(response).entity(JsonMapper.TOLERANT_MAPPER.writeValueAsBytes(object)).build();
+    } catch (IOException | IllegalArgumentException e) {
+      // An unrecognised upstream body retains the ordinary relay's bytes and status.
+      return response;
+    }
   }
 
   /**

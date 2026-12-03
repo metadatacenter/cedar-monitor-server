@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nFolders and artifacts use type-qualified selectors: `folders/<uuid>`, `templates/<uuid>`,\n`template-elements/<uuid>`, `template-fields/<uuid>`, or `template-instances/<uuid>`.\nTyped routes include the type once, for example `/templates/<uuid>`. Query parameters and\ncommand-body selectors retain the type, including folder parameters. Percent-encoded full\nIRIs remain accepted for compatibility. Stored document identities and references remain\nfull IRIs; legacy repository hosts must remain absolute until their data is migrated.\n\nThe monitor server reports on the rest of CEDAR: how deep the work queues are, how much each\nstore holds, whether a given server considers itself healthy, and what artifact a given string\nrefers to.\n\nEverything here is read-only and needs the monitor read permission. The counts are meant to be\nread against each other: the workspace graph is authoritative, and the search index disagreeing\nwith it is how a half-finished reindex shows itself.\n\nThe log listings under `/logs/explorer` and `/logs/usage` page by `limit` and `offset`. The\nlimit defaults to 100 and may be at most 500; a larger one is refused with 400. Each page\ncarries CEDAR's paging envelope: `request`, `totalCount`, `currentOffset` and `paging`, the\nlinks to the first, previous, next and last pages. The raw request and Cypher logs stop\ncounting at a ceiling. Their pages then carry `countCapped` as true, `totalCount` is a lower\nbound, and there is no `last` link.\n\nThe raw rows of `POST /logs/query` are the exception. They are a keyset walk rather than an\noffset-paged listing and do not use the envelope. A page's `nextCursor`, of the form\n`\"<iso-8601 instant>,<row id>\"`, is sent back as `cursor` to read the next page, and its limit\nmay be up to 2000.\n",
     "title" : "CEDAR Monitor Server API",
-    "version" : "2.9.39"
+    "version" : "3.0.0"
   },
   "paths" : {
     "/" : {
@@ -3244,7 +3244,8 @@
             "format" : "int32"
           },
           "endpoint" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "group" : {
             "type" : "string"
@@ -3253,13 +3254,14 @@
             "type" : "string"
           },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "question" : {
             "type" : "string"
           },
           "spec" : {
-            "$ref" : "#/components/schemas/LogQuerySpec"
+            "$ref" : "#/components/schemas/NullableLogQuerySpec"
           },
           "title" : {
             "type" : "string"
@@ -3273,11 +3275,7 @@
         "properties" : {
           "entities" : {
             "type" : "object",
-            "additionalProperties" : {
-              "type" : "object",
-              "description" : "Named domain entities associated with exception-mapped errors.",
-              "nullable" : true
-            },
+            "additionalProperties" : true,
             "description" : "Named domain entities associated with exception-mapped errors.",
             "nullable" : true
           },
@@ -3290,19 +3288,19 @@
           "errorKey" : {
             "type" : "string",
             "description" : "Stable machine-readable error identifier.",
-            "enum" : [ "templateElementNotCreated", "templateElementNotFound", "templateElementNotDeleted", "templateElementNotUpdated", "templateElementsNotListed", "templateFieldNotCreated", "templateFieldNotFound", "templateFieldNotDeleted", "templateFieldNotUpdated", "templateFieldsNotListed", "templateNotCreated", "templateNotFound", "templateNotDeleted", "templateNotUpdated", "templatesNotListed", "templateInstanceNotCreated", "templateInstanceNotFound", "templateInstanceNotDeleted", "templateInstanceNotUpdated", "templateInstancesNotListed", "noReadAccessToResource", "noWriteAccessToResource", "noReadAccessToFolder", "noWriteAccessToFolder", "noReadAccessToTemplate", "noWriteAccessToTemplate", "noReadAccessToTemplateElement", "noWriteAccessToTemplateElement", "noReadAccessToTemplateField", "noWriteAccessToTemplateField", "noReadAccessToTemplateInstance", "noWriteAccessToTemplateInstance", "noReadAccessToArtifact", "noWriteAccessToArtifact", "noReadAccessToCategory", "noWriteAccessToCategory", "folderNotFound", "artifactNotFound", "artifactPreconditionRequired", "artifactHasMovedOn", "verbatimWriteRefused", "nodeNotFound", "unknownResourceType", "missingParameter", "invalidInput", "sourceFolderNotFound", "sourceResourceNotFound", "targetFolderNotFound", "nodeNotMoved", "groupNotFound", "userNotFound", "uniqueConstraintCollision", "invalidData", "notAuthorized", "permissionMissing", "tokenInvalid", "userInfoLoadByTokenFailed", "userInfoLoadByApiKeyFailed", "cedarUserNotFound", "authorizationNotFound", "permissionNotOwned", "authorizationTypeUnknown", "apiKeyNotFound", "tokenMissing", "tokenExpired", "parentFolderNotSpecified", "parentFolderSpecifiedTwice", "pathNotNormalized", "parentFolderNotFound", "updateInvalidFolderName", "createInvalidFolderName", "nodeAlreadyPresent", "folderNotCreated", "missingNameAndDescription", "missingData", "folderNotDeleted", "artifactNotDeleted", "resourceNotCreated", "invalidResourceType", "invalidArtifactType", "readOtherProfileForbidden", "updateOtherProfileForbidden", "folderCanNotBeDeleted", "folderCanNotBeChanged", "groupAlreadyPresent", "groupCanBeModifiedOnlyByGroupAdmin", "groupCanBeDeletedOnlyByGroupAdmin", "groupMembersCanBeReadOnlyByGroupAdmin", "groupRequiresAdministrator", "groupUsersNotUpdated", "specialGroupCanNotBeDeleted", "folderPermissionsCanNotBeChanged", "unknownInstanceOutputFormat", "folderCopyNotAllowed", "methodNotImplemented", "upstreamServerError", "nothingToDo", "parentCategoryNotFound", "categoryAlreadyPresent", "categoryNotFound", "categoryCanNotBeDeleted", "rootCategoryCanNotBeDeleted", "unableToAttachCategory", "unableToDetachCategory", "noCategoriesWereAttached", "malformedJsonRequestBody", "malformedSearchTerm", "publishedArtifactCanNotBeChanged", "publishedArtifactCanNotBeDeleted", "versioningOnlyOnLatest", "versioningOnlyByOwner", "nonVersionedArtifactType", "createDraftOnlyFromPublished", "publishOnlyDraft", "draftNotCreated", "contentNotValid", "doiNotSupportedByResourceType", "doiCanNotBeSetForEmptyAtId", "doiCanNotBeAltered", "doiCanNotBeSet", "doiAlreadyExists", "dataCiteDOIDisabled", "pinnedVersionUnavailable", "resourceNotFound", "rateLimitExceeded", "rateLimitUnavailable", "internalError" ],
+            "enum" : [ "templateElementNotCreated", "templateElementNotFound", "templateElementNotDeleted", "templateElementNotUpdated", "templateElementsNotListed", "templateFieldNotCreated", "templateFieldNotFound", "templateFieldNotDeleted", "templateFieldNotUpdated", "templateFieldsNotListed", "templateNotCreated", "templateNotFound", "templateNotDeleted", "templateNotUpdated", "templatesNotListed", "templateInstanceNotCreated", "templateInstanceNotFound", "templateInstanceNotDeleted", "templateInstanceNotUpdated", "templateInstancesNotListed", "noReadAccessToResource", "noWriteAccessToResource", "noReadAccessToFolder", "noWriteAccessToFolder", "noReadAccessToTemplate", "noWriteAccessToTemplate", "noReadAccessToTemplateElement", "noWriteAccessToTemplateElement", "noReadAccessToTemplateField", "noWriteAccessToTemplateField", "noReadAccessToTemplateInstance", "noWriteAccessToTemplateInstance", "noReadAccessToArtifact", "noWriteAccessToArtifact", "noReadAccessToCategory", "noWriteAccessToCategory", "folderNotFound", "artifactNotFound", "artifactPreconditionRequired", "artifactHasMovedOn", "verbatimWriteRefused", "nodeNotFound", "unknownResourceType", "missingParameter", "invalidInput", "sourceFolderNotFound", "sourceResourceNotFound", "targetFolderNotFound", "nodeNotMoved", "groupNotFound", "userNotFound", "uniqueConstraintCollision", "invalidData", "notAuthorized", "permissionMissing", "tokenInvalid", "userInfoLoadByTokenFailed", "userInfoLoadByApiKeyFailed", "cedarUserNotFound", "authorizationNotFound", "permissionNotOwned", "authorizationTypeUnknown", "apiKeyNotFound", "tokenMissing", "tokenExpired", "parentFolderNotSpecified", "parentFolderSpecifiedTwice", "pathNotNormalized", "parentFolderNotFound", "updateInvalidFolderName", "createInvalidFolderName", "nodeAlreadyPresent", "folderNotCreated", "missingNameAndDescription", "missingData", "folderNotDeleted", "artifactNotDeleted", "resourceNotCreated", "invalidResourceType", "invalidArtifactType", "readOtherProfileForbidden", "updateOtherProfileForbidden", "folderCanNotBeDeleted", "folderCanNotBeChanged", "groupAlreadyPresent", "groupCanBeModifiedOnlyByGroupAdmin", "groupCanBeDeletedOnlyByGroupAdmin", "groupMembersCanBeReadOnlyByGroupAdmin", "groupRequiresAdministrator", "groupUsersNotUpdated", "specialGroupCanNotBeDeleted", "folderPermissionsCanNotBeChanged", "unknownInstanceOutputFormat", "folderCopyNotAllowed", "methodNotImplemented", "upstreamServerError", "nothingToDo", "parentCategoryNotFound", "categoryAlreadyPresent", "categoryNotFound", "categoryCanNotBeDeleted", "rootCategoryCanNotBeDeleted", "unableToAttachCategory", "unableToDetachCategory", "noCategoriesWereAttached", "malformedJsonRequestBody", "malformedSearchTerm", "publishedArtifactCanNotBeChanged", "publishedArtifactCanNotBeDeleted", "versioningOnlyOnLatest", "versioningOnlyByOwner", "nonVersionedArtifactType", "createDraftOnlyFromPublished", "publishOnlyDraft", "draftNotCreated", "contentNotValid", "doiNotSupportedByResourceType", "doiCanNotBeSetForEmptyAtId", "doiCanNotBeAltered", "doiCanNotBeSet", "doiAlreadyExists", "dataCiteDOIDisabled", "pinnedVersionUnavailable", "resourceNotFound", "rateLimitExceeded", "rateLimitUnavailable", "internalError", null ],
             "nullable" : true
           },
           "errorReasonKey" : {
             "type" : "string",
             "description" : "More specific machine-readable reason for the error.",
-            "enum" : [ "nonEmptyFolder", "nonEmptyCategory", "userHomeFolder", "systemFolder", "templateReferencedInInstances", "validationError", "continuationExpired" ],
+            "enum" : [ "nonEmptyFolder", "nonEmptyCategory", "userHomeFolder", "systemFolder", "templateReferencedInInstances", "validationError", "continuationExpired", null ],
             "nullable" : true
           },
           "errorType" : {
             "type" : "string",
             "description" : "Broad category of the error.",
-            "enum" : [ "notFound", "invalidArgument", "authorization", "permission", "server", "validationError" ],
+            "enum" : [ "notFound", "invalidArgument", "authorization", "permission", "server", "validationError", null ],
             "nullable" : true
           },
           "message" : {
@@ -3312,10 +3310,7 @@
           },
           "objects" : {
             "type" : "object",
-            "additionalProperties" : {
-              "type" : "object",
-              "description" : "Named structured values associated with the error."
-            },
+            "additionalProperties" : true,
             "description" : "Named structured values associated with the error."
           },
           "operation" : {
@@ -3325,10 +3320,7 @@
           },
           "parameters" : {
             "type" : "object",
-            "additionalProperties" : {
-              "type" : "object",
-              "description" : "Named scalar values associated with the error."
-            },
+            "additionalProperties" : true,
             "description" : "Named scalar values associated with the error."
           },
           "status" : {
@@ -3346,7 +3338,7 @@
           "suggestedAction" : {
             "type" : "string",
             "description" : "Recovery action suggested to the client.",
-            "enum" : [ "none", "requestRole", "logout", "logoutImmediately", "provideAuthorizationHeader", "refreshToken" ],
+            "enum" : [ "none", "requestRole", "logout", "logoutImmediately", "provideAuthorizationHeader", "refreshToken", null ],
             "nullable" : true
           }
         },
@@ -3478,7 +3470,8 @@
             "format" : "int64"
           },
           "handler" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "logTime" : {
             "type" : "string"
@@ -3819,13 +3812,15 @@
             "type" : "string"
           },
           "val" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "vals" : {
             "type" : "array",
             "items" : {
               "type" : "string"
-            }
+            },
+            "nullable" : true
           }
         }
       },
@@ -4365,53 +4360,63 @@
         "additionalProperties" : false,
         "properties" : {
           "cursor" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "filters" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Filter"
-            }
+            },
+            "nullable" : true
           },
           "from" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "groupBy" : {
             "type" : "array",
             "items" : {
               "type" : "string"
-            }
+            },
+            "nullable" : true
           },
           "having" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Having"
-            }
+            },
+            "nullable" : true
           },
           "limit" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "nullable" : true
           },
           "metrics" : {
             "type" : "array",
             "items" : {
               "type" : "string"
-            }
+            },
+            "nullable" : true
           },
           "orderBy" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Sort"
-            }
+            },
+            "nullable" : true
           },
           "source" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "table" : {
             "type" : "string"
           },
           "to" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           }
         }
       },
@@ -4682,6 +4687,16 @@
         "enum" : [ "read", "write", null ],
         "nullable" : true
       },
+      "NullableLogQuerySpec" : {
+        "description" : "A query specification, or null for a board served by its endpoint.",
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/LogQuerySpec"
+        }, {
+          "type" : "object",
+          "enum" : [ null ],
+          "nullable" : true
+        } ]
+      },
       "PageRequest" : {
         "type" : "object",
         "description" : "The page that was asked for, after defaults were applied",
@@ -4848,10 +4863,12 @@
         "type" : "object",
         "properties" : {
           "apiKeyHash" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "authSource" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "component" : {
             "type" : "string"
@@ -4861,13 +4878,16 @@
             "format" : "int64"
           },
           "errorPack" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "globalRequestId" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "handler" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "httpMethod" : {
             "type" : "string"
@@ -4880,10 +4900,12 @@
           },
           "status" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "nullable" : true
           },
           "userId" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           }
         }
       },
