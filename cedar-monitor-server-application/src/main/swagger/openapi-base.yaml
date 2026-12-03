@@ -36,6 +36,13 @@ info:
   version: ${project.version}
 components:
   schemas:
+    NullableLogQuerySpec:
+      description: A query specification, or null for a board served by its endpoint.
+      oneOf:
+        - $ref: '#/components/schemas/LogQuerySpec'
+        - type: object
+          nullable: true
+          enum: [null]
     JobStatus:
       type: object
       description: |

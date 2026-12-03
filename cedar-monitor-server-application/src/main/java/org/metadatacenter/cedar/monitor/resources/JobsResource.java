@@ -85,7 +85,7 @@ public class JobsResource extends AbstractMonitorResource {
 
     // The query is passed on as it was sent, so the resource server applies its own rules to it.
     String query = uriInfo.getRequestUri().getRawQuery();
-    return proxyToServer(ServerName.RESOURCE.getName(), query == null ? JOBS_PATH : JOBS_PATH + "?" + query, c);
+    return proxyPageToServer(ServerName.RESOURCE.getName(), query == null ? JOBS_PATH : JOBS_PATH + "?" + query, c);
   }
 
   @GET

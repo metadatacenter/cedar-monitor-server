@@ -156,6 +156,33 @@ public class MonitorRelayTest {
     assertEquals(List.of(new Received("GET", JOBS + "?kind=search-index&limit=1", adminAuthHeader, "")), RECEIVED);
   }
 
+  @Test
+  void pagingLinksUseTheCallerFacingPathAndKeepEncodedRepeatedParameters() throws Exception {
+    String query = "kind=search-index&limit=1&offset=2&filter=a%2Fb&filter=c%20d";
+    answer(200, "{\"jobs\":[],\"paging\":{\"first\":\"http://127.0.0.1:9007/jobs?" + query
+        + "\",\"next\":null},\"totalCount\":3}");
+    HttpResponse<String> response = send(HttpRequest.newBuilder(monitor(JOBS + "?" + query)).GET());
+    assertEquals(200, response.statusCode(), response.body());
+    var body = org.metadatacenter.util.json.JsonMapper.STRICT_MAPPER.readTree(response.body());
+    assertEquals(monitor(JOBS) + "?" + query, body.path("paging").path("first").asText());
+    assertTrue(body.path("paging").path("next").isNull());
+    assertEquals(3, body.path("totalCount").asInt());
+    assertEquals(List.of(new Received("GET", JOBS + "?" + query, adminAuthHeader, "")), RECEIVED);
+    assertTrue(response.headers().firstValue("Location").orElseThrow().endsWith(LOCATION));
+  }
+
+  @Test
+  void pagingLinksKeepTheHttpsOriginForwardedByIngress() throws Exception {
+    answer(200, "{\"jobs\":[],\"paging\":{\"first\":\"http://127.0.0.1:9007/jobs?offset=0&limit=1\"}}");
+    HttpResponse<String> response = send(HttpRequest.newBuilder(monitor(JOBS + "?limit=1"))
+        .header("X-Forwarded-Proto", "https")
+        .header("X-Forwarded-Host", "monitor.example.org").GET());
+    assertEquals(200, response.statusCode(), response.body());
+    var body = org.metadatacenter.util.json.JsonMapper.STRICT_MAPPER.readTree(response.body());
+    assertEquals("https://monitor.example.org/jobs?offset=0&limit=1",
+        body.path("paging").path("first").asText());
+  }
+
   /** The status route the job listing replaced is gone rather than kept as an alias. */
   @Test
   void theFormerJobStatusRouteIsGone() throws Exception {

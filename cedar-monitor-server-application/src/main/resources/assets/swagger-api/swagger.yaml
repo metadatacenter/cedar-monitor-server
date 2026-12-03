@@ -2418,16 +2418,18 @@ components:
           format: int32
         endpoint:
           type: string
+          nullable: true
         group:
           type: string
         id:
           type: string
         note:
           type: string
+          nullable: true
         question:
           type: string
         spec:
-          $ref: "#/components/schemas/LogQuerySpec"
+          $ref: "#/components/schemas/NullableLogQuerySpec"
         title:
           type: string
     CedarError:
@@ -2438,10 +2440,7 @@ components:
       properties:
         entities:
           type: object
-          additionalProperties:
-            type: object
-            description: Named domain entities associated with exception-mapped errors.
-            nullable: true
+          additionalProperties: true
           description: Named domain entities associated with exception-mapped errors.
           nullable: true
         errorId:
@@ -2581,6 +2580,7 @@ components:
           - rateLimitExceeded
           - rateLimitUnavailable
           - internalError
+          - null
           nullable: true
         errorReasonKey:
           type: string
@@ -2593,6 +2593,7 @@ components:
           - templateReferencedInInstances
           - validationError
           - continuationExpired
+          - null
           nullable: true
         errorType:
           type: string
@@ -2604,6 +2605,7 @@ components:
           - permission
           - server
           - validationError
+          - null
           nullable: true
         message:
           type: string
@@ -2611,9 +2613,7 @@ components:
           nullable: true
         objects:
           type: object
-          additionalProperties:
-            type: object
-            description: Named structured values associated with the error.
+          additionalProperties: true
           description: Named structured values associated with the error.
         operation:
           type: object
@@ -2621,9 +2621,7 @@ components:
           nullable: true
         parameters:
           type: object
-          additionalProperties:
-            type: object
-            description: Named scalar values associated with the error.
+          additionalProperties: true
           description: Named scalar values associated with the error.
         status:
           type: string
@@ -2646,6 +2644,7 @@ components:
           - logoutImmediately
           - provideAuthorizationHeader
           - refreshToken
+          - null
           nullable: true
       required:
       - status
@@ -2753,6 +2752,7 @@ components:
           format: int64
         handler:
           type: string
+          nullable: true
         logTime:
           type: string
         operation:
@@ -3024,10 +3024,12 @@ components:
           type: string
         val:
           type: string
+          nullable: true
         vals:
           type: array
           items:
             type: string
+          nullable: true
     FolderDiagnosticReport:
       type: object
       additionalProperties: false
@@ -3509,37 +3511,47 @@ components:
       properties:
         cursor:
           type: string
+          nullable: true
         filters:
           type: array
           items:
             $ref: "#/components/schemas/Filter"
+          nullable: true
         from:
           type: string
+          nullable: true
         groupBy:
           type: array
           items:
             type: string
+          nullable: true
         having:
           type: array
           items:
             $ref: "#/components/schemas/Having"
+          nullable: true
         limit:
           type: integer
           format: int32
+          nullable: true
         metrics:
           type: array
           items:
             type: string
+          nullable: true
         orderBy:
           type: array
           items:
             $ref: "#/components/schemas/Sort"
+          nullable: true
         source:
           type: string
+          nullable: true
         table:
           type: string
         to:
           type: string
+          nullable: true
     LogTableFreshness:
       type: object
       additionalProperties: false
@@ -3771,6 +3783,14 @@ components:
       - write
       - null
       nullable: true
+    NullableLogQuerySpec:
+      description: "A query specification, or null for a board served by its endpoint."
+      oneOf:
+      - $ref: "#/components/schemas/LogQuerySpec"
+      - type: object
+        enum:
+        - null
+        nullable: true
     PageRequest:
       type: object
       description: "The page that was asked for, after defaults were applied"
@@ -3910,8 +3930,10 @@ components:
       properties:
         apiKeyHash:
           type: string
+          nullable: true
         authSource:
           type: string
+          nullable: true
         component:
           type: string
         durationNanos:
@@ -3919,10 +3941,13 @@ components:
           format: int64
         errorPack:
           type: string
+          nullable: true
         globalRequestId:
           type: string
+          nullable: true
         handler:
           type: string
+          nullable: true
         httpMethod:
           type: string
         path:
@@ -3932,8 +3957,10 @@ components:
         status:
           type: integer
           format: int32
+          nullable: true
         userId:
           type: string
+          nullable: true
     RequestRowPage:
       type: object
       properties:
