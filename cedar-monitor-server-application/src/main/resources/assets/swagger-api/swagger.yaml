@@ -30,7 +30,7 @@ info:
     `"<iso-8601 instant>,<row id>"`, is sent back as `cursor` to read the next page, and its limit
     may be up to 2000.
   title: CEDAR Monitor Server API
-  version: 3.0.0
+  version: 3.0.1
 paths:
   /:
     get:
