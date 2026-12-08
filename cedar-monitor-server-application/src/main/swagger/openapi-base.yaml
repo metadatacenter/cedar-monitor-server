@@ -920,6 +920,7 @@ components:
           description: How long the check took, in milliseconds.
         timestamp:
           type: string
+          format: date-time
           description: When the check ran.
       additionalProperties: true
     HealthCheckReport:

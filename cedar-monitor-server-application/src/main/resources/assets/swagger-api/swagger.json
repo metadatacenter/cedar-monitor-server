@@ -29,6 +29,16 @@
       "post" : {
         "description" : "Queue a rebuild of the search index and answer with the job, and a Location naming it under /jobs, which this server relays. The rebuild runs for as long as the repository requires — hours, on a large one — while search continues against the existing index. Requires the search reindex permission, which the resource server checks against the caller's own credential; the Monitor adds no authority of its own.",
         "operationId" : "regenerate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForceRequest"
+              }
+            }
+          },
+          "description" : "Optional force flag matching the resource server's command body; defaults to {\"force\": true}."
+        },
         "responses" : {
           "202" : {
             "content" : {
@@ -48,6 +58,16 @@
                 "style" : "simple"
               }
             }
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Malformed request body"
           },
           "401" : {
             "content" : {
@@ -647,7 +667,8 @@
           "in" : "query",
           "name" : "kind",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "search-index", "value-sets-import" ]
           }
         }, {
           "description" : "How many jobs to return, from 1 to 500. Defaults to 100.",
@@ -655,7 +676,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many jobs to skip. Defaults to 0.",
@@ -663,7 +687,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -898,29 +924,44 @@
     },
     "/logs/db-share" : {
       "get" : {
-        "description" : "One row per handler and component over the range, slowest in total first, with the request count, the summed handler time, the summed Cypher time and the share the second is of the first. The answer comes back in the same shape as a structured query, so a client renders it with the same table. It needs a route of its own only because it joins the request log to the Cypher log, which a spec cannot express. Requires the monitor read permission.",
+        "description" : "One row per handler and component over the range, slowest in total first, with the request count, the summed handler time, the summed Cypher time and the share the second is of the first. Paged by limit and offset in CEDAR's standard paging envelope while retaining the tabular QueryResult columns and rows. Requires the monitor read permission.",
         "operationId" : "dbShare",
         "parameters" : [ {
           "description" : "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days before the upper bound.",
           "in" : "query",
           "name" : "from",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
           "in" : "query",
           "name" : "to",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
-          "description" : "How many rows to return, from 1 to 500. Defaults to 100. The answer is a single page; a limit outside the range is refused.",
+          "description" : "How many rows to return, from 1 to 500. Defaults to 100.",
           "in" : "query",
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "How many rows to skip. Defaults to 0.",
+          "in" : "query",
+          "name" : "offset",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -928,11 +969,11 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/QueryResult"
+                  "$ref" : "#/components/schemas/DbSharePage"
                 }
               }
             },
-            "description" : "One row per handler, slowest in total first"
+            "description" : "A page of handlers, slowest in total first"
           },
           "400" : {
             "content" : {
@@ -942,7 +983,7 @@
                 }
               }
             },
-            "description" : "A bound was not an ISO-8601 instant, `from` was not before `to`, or `limit` was outside 1 to 500"
+            "description" : "A bound was not an ISO-8601 instant, `from` was not before `to`, or `limit`/`offset` was outside range"
           },
           "401" : {
             "content" : {
@@ -1007,7 +1048,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many matching rows to skip, from 0 to 10000. Defaults to 0.",
@@ -1015,7 +1059,10 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 10000,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -1087,7 +1134,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many rows to skip. Defaults to 0.",
@@ -1095,7 +1145,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -1162,12 +1214,12 @@
         "description" : "The request instances the aggregator keeps past the prune, so a slow call from months ago is still readable. The rows carry no global request identifier, because the raw row they were copied from is gone. Requires the monitor read permission.",
         "operationId" : "requestOutliers",
         "parameters" : [ {
-          "description" : "Which kind of outlier to return, `SLOW` or `ERROR`. Matched case-insensitively. Omit to return both.",
+          "description" : "Which kind of outlier to return, `slow` or `error`. Matched case-insensitively. Omit to return both.",
           "in" : "query",
           "name" : "kind",
           "schema" : {
             "type" : "string",
-            "enum" : [ "SLOW", "ERROR" ]
+            "enum" : [ "slow", "error" ]
           }
         }, {
           "description" : "How many rows to return, from 1 to 500. Defaults to 100.",
@@ -1175,7 +1227,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many rows to skip. Defaults to 0.",
@@ -1183,7 +1238,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -1270,7 +1327,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many matching rows to skip, from 0 to 10000. Defaults to 0.",
@@ -1278,7 +1338,10 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 10000,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -1364,14 +1427,16 @@
           "in" : "query",
           "name" : "from",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
           "in" : "query",
           "name" : "to",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         } ],
         "responses" : {
@@ -1489,6 +1554,16 @@
             },
             "description" : "The caller lacks the monitor read permission"
           },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/json"
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -1520,12 +1595,15 @@
             "type" : "string"
           }
         }, {
-          "description" : "How many spans to return per log table. Defaults to 500 and is capped at 2000. Passing the cap is how a pathological request stays cheap to look at.",
+          "description" : "How many spans to return per log table, from 1 to 2000. Defaults to 500. Values outside 1 to 2000 are refused with 400.",
           "in" : "query",
           "name" : "max_spans",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 500,
+            "maximum" : 2000,
+            "minimum" : 1
           }
         } ],
         "responses" : {
@@ -1596,14 +1674,16 @@
           "in" : "query",
           "name" : "from",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
           "in" : "query",
           "name" : "to",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "How many rows to return, from 1 to 500. Defaults to 100.",
@@ -1611,7 +1691,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many rows to skip. Defaults to 0.",
@@ -1619,7 +1702,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -1690,14 +1775,16 @@
           "in" : "query",
           "name" : "from",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
           "in" : "query",
           "name" : "to",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "How many rows to return, from 1 to 500. Defaults to 100.",
@@ -1705,7 +1792,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many rows to skip. Defaults to 0.",
@@ -1713,7 +1803,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -1784,14 +1876,16 @@
           "in" : "query",
           "name" : "from",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
           "in" : "query",
           "name" : "to",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         } ],
         "responses" : {
@@ -1852,14 +1946,16 @@
           "in" : "query",
           "name" : "from",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
           "in" : "query",
           "name" : "to",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         } ],
         "responses" : {
@@ -1920,14 +2016,16 @@
           "in" : "query",
           "name" : "from",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
           "in" : "query",
           "name" : "to",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "description" : "How many rows to return, from 1 to 500. Defaults to 100.",
@@ -1935,7 +2033,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many rows to skip. Defaults to 0.",
@@ -1943,7 +2044,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -2397,7 +2500,7 @@
         "parameters" : [ {
           "description" : "The string to resolve. Leading and trailing space is trimmed; the sanitized form is echoed in the response.",
           "in" : "query",
-          "name" : "input",
+          "name" : "q",
           "schema" : {
             "type" : "string"
           }
@@ -3474,7 +3577,8 @@
             "nullable" : true
           },
           "logTime" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           },
           "operation" : {
             "type" : "string"
@@ -3593,6 +3697,74 @@
             "type" : "integer",
             "format" : "int64",
             "description" : "How many items match. A lower bound when countCapped is true"
+          }
+        }
+      },
+      "DbSharePage" : {
+        "type" : "object",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ColumnMeta"
+            }
+          },
+          "countCapped" : {
+            "type" : "boolean",
+            "description" : "Present and true when counting stopped at a ceiling, so totalCount is a lower bound and no last link is given"
+          },
+          "currentOffset" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The offset of the first item on this page"
+          },
+          "elapsedMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "exact" : {
+            "type" : "boolean"
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "paging" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "description" : "Links to the first, previous, next and last pages, keyed by relation. A relation with no page is absent"
+            },
+            "description" : "Links to the first, previous, next and last pages, keyed by relation. A relation with no page is absent"
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/PageRequest"
+          },
+          "rowCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : {
+                "type" : "object"
+              }
+            }
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many items match. A lower bound when countCapped is true"
+          },
+          "truncated" : {
+            "type" : "boolean"
           }
         }
       },
@@ -3872,6 +4044,17 @@
           }
         }
       },
+      "ForceRequest" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "description" : "Force or not.",
+        "properties" : {
+          "force" : {
+            "type" : "boolean",
+            "description" : "Force the regeneration, or not"
+          }
+        }
+      },
       "GroupDiagnosticReport" : {
         "type" : "object",
         "additionalProperties" : false,
@@ -4023,6 +4206,7 @@
           },
           "timestamp" : {
             "type" : "string",
+            "format" : "date-time",
             "description" : "When the check ran."
           }
         }
@@ -4906,7 +5090,8 @@
             "type" : "string"
           },
           "requestTime" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           },
           "status" : {
             "type" : "integer",
@@ -5742,7 +5927,8 @@
             "format" : "int64"
           },
           "startedAt" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "date-time"
           },
           "status" : {
             "type" : "integer",

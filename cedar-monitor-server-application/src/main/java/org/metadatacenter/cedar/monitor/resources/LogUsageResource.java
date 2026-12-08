@@ -82,9 +82,10 @@ public class LogUsageResource extends AbstractMonitorResource {
   })
   public Response summary(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
-          + "before the upper bound.")
+          + "before the upper bound.", schema = @Schema(format = "date-time"))
       @QueryParam(QP_FROM) String from,
-      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
+      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
+          schema = @Schema(format = "date-time"))
       @QueryParam(QP_TO) String to) throws CedarException {
     authorize(buildRequestContext());
     Instant[] range = range(from, to);
@@ -115,13 +116,16 @@ public class LogUsageResource extends AbstractMonitorResource {
   })
   public Response endpoints(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
-          + "before the upper bound.")
+          + "before the upper bound.", schema = @Schema(format = "date-time"))
       @QueryParam(QP_FROM) String from,
-      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
+      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
+          schema = @Schema(format = "date-time"))
       @QueryParam(QP_TO) String to,
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many rows to skip. Defaults to 0.")
+      @Parameter(description = "How many rows to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
     Instant[] range = range(from, to);
@@ -151,13 +155,16 @@ public class LogUsageResource extends AbstractMonitorResource {
   })
   public Response cypher(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
-          + "before the upper bound.")
+          + "before the upper bound.", schema = @Schema(format = "date-time"))
       @QueryParam(QP_FROM) String from,
-      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
+      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
+          schema = @Schema(format = "date-time"))
       @QueryParam(QP_TO) String to,
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many rows to skip. Defaults to 0.")
+      @Parameter(description = "How many rows to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
     Instant[] range = range(from, to);
@@ -185,13 +192,16 @@ public class LogUsageResource extends AbstractMonitorResource {
   })
   public Response users(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
-          + "before the upper bound.")
+          + "before the upper bound.", schema = @Schema(format = "date-time"))
       @QueryParam(QP_FROM) String from,
-      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
+      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
+          schema = @Schema(format = "date-time"))
       @QueryParam(QP_TO) String to,
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many rows to skip. Defaults to 0.")
+      @Parameter(description = "How many rows to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
     Instant[] range = range(from, to);
@@ -222,9 +232,10 @@ public class LogUsageResource extends AbstractMonitorResource {
   })
   public Response insights(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
-          + "before the upper bound.")
+          + "before the upper bound.", schema = @Schema(format = "date-time"))
       @QueryParam(QP_FROM) String from,
-      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
+      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
+          schema = @Schema(format = "date-time"))
       @QueryParam(QP_TO) String to) throws CedarException {
     authorize(buildRequestContext());
     Instant[] range = range(from, to);

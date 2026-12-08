@@ -47,6 +47,7 @@ import static org.metadatacenter.constant.CedarPathParameters.PP_ID;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_FROM;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_LIMIT;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_MAX_SPANS;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_OFFSET;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_TABLE;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_TO;
 
@@ -109,6 +110,7 @@ public class LogQueryResource extends AbstractMonitorResource {
               + "read, or its limit was outside the range its kind of query takes"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/json"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response query(
@@ -151,9 +153,10 @@ public class LogQueryResource extends AbstractMonitorResource {
       @Parameter(description = "Which log table to read. Defaults to the request log.")
       @QueryParam(QP_TABLE) String table,
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to 24 hours "
-          + "before the upper bound.")
+          + "before the upper bound.", schema = @Schema(format = "date-time"))
       @QueryParam(QP_FROM) String from,
-      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
+      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
+          schema = @Schema(format = "date-time"))
       @QueryParam(QP_TO) String to) throws CedarException {
     authorize(buildRequestContext());
     try {
@@ -231,24 +234,59 @@ public class LogQueryResource extends AbstractMonitorResource {
       @Parameter(description = "The global request identifier to resolve. An identifier no log row carries "
           + "answers 200 with no spans.", required = true)
       @PathParam(PP_ID) String globalRequestId,
-      @Parameter(description = "How many spans to return per log table. Defaults to 500 and is capped at "
-          + "2000. Passing the cap is how a pathological request stays cheap to look at.")
+      @Parameter(description = "How many spans to return per log table, from 1 to 2000. Defaults to 500. "
+          + "Values outside 1 to 2000 are refused with 400.",
+          schema = @Schema(minimum = "1", maximum = "2000", defaultValue = "500"))
       @QueryParam(QP_MAX_SPANS) Integer maxSpans) throws CedarException {
     authorize(buildRequestContext());
     refuseRenamedParameter("maxSpans", QP_MAX_SPANS);
     try {
-      int cap = (maxSpans == null || maxSpans <= 0) ? DEFAULT_MAX_SPANS : Math.min(maxSpans, MAX_SPANS);
+      if (maxSpans != null && (maxSpans < 1 || maxSpans > MAX_SPANS)) {
+        throw new IllegalArgumentException("max_spans must be between 1 and " + MAX_SPANS + "; got " + maxSpans + ".");
+      }
+      int cap = maxSpans == null ? DEFAULT_MAX_SPANS : maxSpans;
       return Response.ok().entity(dao.trace(globalRequestId, cap)).build();
     } catch (IllegalArgumentException e) {
       return badRequest(e);
     }
   }
 
+  /** Paged db-share response carrying both CEDAR's paging envelope and the tabular QueryResult fields. */
+  public static final class DbSharePage extends org.metadatacenter.util.http.PagedListResponse {
+    private final String source;
+    private final boolean exact;
+    private final java.util.List<org.metadatacenter.server.logging.query.LogQueryResults.ColumnMeta> columns;
+    private final java.util.List<java.util.Map<String, Object>> rows;
+    private final int rowCount;
+    private final boolean truncated;
+    private final long elapsedMs;
+    private final java.util.List<String> notes;
+
+    DbSharePage(QueryResult result, String requestUrl, long totalCount, int limit, int offset) {
+      this.source = result.source();
+      this.exact = result.exact();
+      this.columns = result.columns();
+      this.rows = result.rows();
+      this.rowCount = result.rowCount();
+      this.truncated = result.truncated();
+      this.elapsedMs = result.elapsedMs();
+      this.notes = result.notes();
+      page(requestUrl, totalCount, limit, offset, false);
+    }
+
+    public String getSource() { return source; }
+    public boolean isExact() { return exact; }
+    public java.util.List<org.metadatacenter.server.logging.query.LogQueryResults.ColumnMeta> getColumns() { return columns; }
+    public java.util.List<java.util.Map<String, Object>> getRows() { return rows; }
+    public int getRowCount() { return rowCount; }
+    public boolean isTruncated() { return truncated; }
+    public long getElapsedMs() { return elapsedMs; }
+    public java.util.List<String> getNotes() { return notes; }
+  }
+
   /**
    * Per handler: total handler time vs the Cypher time underneath it. Returns the same
-   * {@code QueryResult} shape as {@code /logs/query}, so the page renders it with the same table —
-   * it needs its own endpoint only because it joins the two log tables, which the spec deliberately
-   * does not express.
+   * {@code QueryResult} table fields inside CEDAR's standard paging envelope.
    */
   @GET
   @Timed
@@ -257,40 +295,45 @@ public class LogQueryResource extends AbstractMonitorResource {
   @Operation(summary = "Compare each handler's total time against the database time underneath it",
       description = "One row per handler and component over the range, slowest in total first, with the "
           + "request count, the summed handler time, the summed Cypher time and the share the second is of "
-          + "the first. The answer comes back in the same shape as a structured query, so a client renders "
-          + "it with the same table. It needs a route of its own only because it joins the request log to "
-          + "the Cypher log, which a spec cannot express. Requires the monitor read permission.")
+          + "the first. Paged by limit and offset in CEDAR's standard paging envelope while retaining the "
+          + "tabular QueryResult columns and rows. Requires the monitor read permission.")
   @ApiResponses({
-      @ApiResponse(responseCode = "200", description = "One row per handler, slowest in total first",
-          content = @Content(schema = @Schema(implementation = QueryResult.class))),
+      @ApiResponse(responseCode = "200", description = "A page of handlers, slowest in total first",
+          content = @Content(schema = @Schema(implementation = DbSharePage.class))),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)),
-          description = "A bound was not an ISO-8601 instant, `from` was not before `to`, or `limit` was "
-              + "outside 1 to 500"),
+          description = "A bound was not an ISO-8601 instant, `from` was not before `to`, or `limit`/`offset` was "
+              + "outside range"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response dbShare(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
-          + "before the upper bound.")
+          + "before the upper bound.", schema = @Schema(format = "date-time"))
       @QueryParam(QP_FROM) String from,
-      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.")
+      @Parameter(description = "Exclusive upper bound, as an ISO-8601 instant in UTC. Defaults to now.",
+          schema = @Schema(format = "date-time"))
       @QueryParam(QP_TO) String to,
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100. The answer is a "
-          + "single page; a limit outside the range is refused.")
-      @QueryParam(QP_LIMIT) Integer limit) throws CedarException {
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
+      @QueryParam(QP_LIMIT) java.util.Optional<Integer> limit,
+      @Parameter(description = "How many rows to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
+      @QueryParam(QP_OFFSET) java.util.Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
-    PagedQuery.refusePageNumbers(uriInfo.getQueryParameters(), PagedQuery.pageNumbersWithdrawn(100, 500));
+    PagedQuery page = new PagedQuery(100, 500).limit(limit).offset(offset)
+        .queryParameters(uriInfo.getQueryParameters());
+    page.validate();
     try {
       Instant toI = to == null ? Instant.now() : Instant.parse(to);
       Instant fromI = from == null ? toI.minus(Duration.ofDays(7)) : Instant.parse(from);
       if (!fromI.isBefore(toI)) {
         throw new IllegalArgumentException("'from' must be before 'to'.");
       }
-      if (limit != null && (limit < 1 || limit > 500)) {
-        throw new IllegalArgumentException("db-share returns 1 to 500 rows; 'limit' was " + limit + ".");
-      }
-      return Response.ok().entity(dao.dbTimeShare(fromI, toI, limit == null ? 100 : limit)).build();
+      QueryResult result = dao.dbTimeShare(fromI, toI, page.getLimit(), page.getOffset());
+      long total = dao.countDbTimeShare(fromI, toI);
+      return Response.ok().entity(new DbSharePage(
+          result, uriInfo.getRequestUri().toString(), total, page.getLimit(), page.getOffset())).build();
     } catch (DateTimeParseException e) {
       return badRequest(new IllegalArgumentException(
           "from/to must be ISO-8601 instants: " + e.getParsedString()));
