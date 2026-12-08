@@ -1226,7 +1226,8 @@ components:
       description: |
         How many items wait in each of CEDAR's Redis queues, and in the processing and dead-letter
         lists beside them. A pending queue that keeps growing is the sign that whatever drains it has
-        stopped; a processing list stuck at 1 is the sign that one message is not finishing.
+        stopped; a processing list stuck at 1 is the sign that one message is not finishing. The
+        application log queue is capped, and two counters report what its ceilings refused.
       properties:
         searchPermission:
           type: integer
@@ -1252,6 +1253,16 @@ components:
           type: integer
           format: int64
           description: Parked after repeated handling failures. Reported, not fatal - the server keeps serving.
+        appLogShed:
+          type: integer
+          format: int64
+          description: |
+            Messages refused since the counter was created, because the application log queue was at its
+            ceiling. Counted across every service. A count that rises means the worker is not keeping up.
+        appLogDeadLetterShed:
+          type: integer
+          format: int64
+          description: Messages dropped instead of parked, because the application log's dead-letter queue was at its ceiling.
         cloneInstances:
           type: integer
           format: int64

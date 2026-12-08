@@ -49,7 +49,7 @@ public class RedisQueueCountsResource extends AbstractMonitorResource {
   @Timed
   @Path("/queue-counts")
   @Operation(summary = "Get the depth of each work queue",
-      description = "Report how many items are waiting in each of CEDAR's Redis queues: search permissions, application logs and instance cloning. A queue that keeps growing is the sign that whatever drains it has stopped.")
+      description = "Report how many items are waiting in each of CEDAR's Redis queues: search permissions, application logs and instance cloning. A queue that keeps growing is the sign that whatever drains it has stopped. The application log queue is capped, and two counters report how many messages its ceilings refused.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "A count per queue",
           content = @Content(schema = @Schema(ref = "#/components/schemas/QueueDepths"))),
@@ -80,9 +80,19 @@ public class RedisQueueCountsResource extends AbstractMonitorResource {
         r.put(queueId + "Processing", blockingQueue.llen(queueName + PROCESSING_SUFFIX));
         r.put(queueId + "DeadLetter", blockingQueue.llen(queueName + DEAD_LETTER_SUFFIX));
       }
+      // Only the application log is capped. Its counters sit in Redis beside the queue, so every
+      // service's refusals add up here; a counter that was never created reads as zero.
+      String appLogQueueName = cacheConfig.getQueueName(APP_LOG_QUEUE_ID);
+      r.put(APP_LOG_QUEUE_ID + "Shed", counter(blockingQueue, appLogQueueName + SHED_SUFFIX));
+      r.put(APP_LOG_QUEUE_ID + "DeadLetterShed", counter(blockingQueue, appLogQueueName + DEAD_LETTER_SHED_SUFFIX));
     }
 
     return Response.ok().entity(r).build();
+  }
+
+  private static long counter(Jedis jedis, String key) {
+    String value = jedis.get(key);
+    return value == null ? 0 : Long.parseLong(value);
   }
 
 }

@@ -2069,7 +2069,7 @@
     },
     "/redis/queue-counts" : {
       "get" : {
-        "description" : "Report how many items are waiting in each of CEDAR's Redis queues: search permissions, application logs and instance cloning. A queue that keeps growing is the sign that whatever drains it has stopped.",
+        "description" : "Report how many items are waiting in each of CEDAR's Redis queues: search permissions, application logs and instance cloning. A queue that keeps growing is the sign that whatever drains it has stopped. The application log queue is capped, and two counters report how many messages its ceilings refused.",
         "operationId" : "queueCounts",
         "responses" : {
           "200" : {
@@ -4760,7 +4760,7 @@
       "QueueDepths" : {
         "type" : "object",
         "additionalProperties" : false,
-        "description" : "How many items wait in each of CEDAR's Redis queues, and in the processing and dead-letter\nlists beside them. A pending queue that keeps growing is the sign that whatever drains it has\nstopped; a processing list stuck at 1 is the sign that one message is not finishing.\n",
+        "description" : "How many items wait in each of CEDAR's Redis queues, and in the processing and dead-letter\nlists beside them. A pending queue that keeps growing is the sign that whatever drains it has\nstopped; a processing list stuck at 1 is the sign that one message is not finishing. The\napplication log queue is capped, and two counters report what its ceilings refused.\n",
         "properties" : {
           "appLog" : {
             "type" : "integer",
@@ -4772,10 +4772,20 @@
             "format" : "int64",
             "description" : "Parked after repeated handling failures. Reported, not fatal - the server keeps serving."
           },
+          "appLogDeadLetterShed" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Messages dropped instead of parked, because the application log's dead-letter queue was at its ceiling."
+          },
           "appLogProcessing" : {
             "type" : "integer",
             "format" : "int64",
             "description" : "Claimed by a consumer and not yet acknowledged. A sustained 1 with no progress is a wedged message."
+          },
+          "appLogShed" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Messages refused since the counter was created, because the application log queue was at its\nceiling. Counted across every service. A count that rises means the worker is not keeping up.\n"
           },
           "cloneInstances" : {
             "type" : "integer",
