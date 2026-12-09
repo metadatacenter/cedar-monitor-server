@@ -1,10 +1,12 @@
 package org.metadatacenter.cedar.monitor.resources;
 
 import com.codahale.metrics.annotation.Timed;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -20,6 +22,7 @@ import org.metadatacenter.model.ServerName;
 import org.metadatacenter.rest.context.CedarRequestContext;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
 import org.metadatacenter.util.http.CedarError;
+import org.metadatacenter.util.http.CedarResponse;
 
 import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
 
@@ -59,6 +62,13 @@ public class SearchIndexResource extends AbstractMonitorResource {
     super(cedarConfig);
   }
 
+  @Schema(name = "ForceRequest", additionalProperties = Schema.AdditionalPropertiesValue.FALSE,
+      description = "Force or not.")
+  public static final class ForceRequest {
+    @Schema(description = "Force the regeneration, or not")
+    public Boolean force;
+  }
+
   @POST
   @Timed
   @Path("/regenerate-search-index")
@@ -69,11 +79,15 @@ public class SearchIndexResource extends AbstractMonitorResource {
           + "continues against the existing index. Requires the search reindex permission, which the "
           + "resource server checks against the caller's own credential; the Monitor adds no authority "
           + "of its own.")
+  @RequestBody(description = "Optional force flag matching the resource server's command body; defaults to {\"force\": true}.",
+      required = false,
+      content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ForceRequest.class)))
   @ApiResponses({
       @ApiResponse(responseCode = "202", description = "The rebuild was queued",
           content = @Content(schema = @Schema(ref = "#/components/schemas/JobStatus")),
           headers = @Header(name = "Location", description = "Where to poll this job's status.",
               schema = @Schema(type = "string"))),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Malformed request body"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller may not rebuild the search index"),
       @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "A rebuild is already running"),
@@ -84,6 +98,20 @@ public class SearchIndexResource extends AbstractMonitorResource {
     c.must(c.user()).be(LoggedIn);
     c.must(c.user()).have(CedarPermission.MONITOR_READ);
 
-    return proxyPostToServer(ServerName.RESOURCE.getName(), REGENERATE_PATH, FORCE_BODY, c);
+    String forwardBody = FORCE_BODY;
+    if (c.request().getRequestBody().asJson() != null) {
+      JsonNode body = c.request().getRequestBody().mustHaveOnly("force").asJson();
+      if (!body.isObject()) {
+        return CedarResponse.badRequest().message("The request body must be a JSON object").build();
+      }
+      if (body.has("force")) {
+        if (!body.get("force").isBoolean()) {
+          return CedarResponse.badRequest().message("'force' must be a boolean").parameter("force", body.get("force").asText()).build();
+        }
+        forwardBody = "{\"force\":" + body.get("force").asBoolean() + "}";
+      }
+    }
+
+    return proxyPostToServer(ServerName.RESOURCE.getName(), REGENERATE_PATH, forwardBody, c);
   }
 }

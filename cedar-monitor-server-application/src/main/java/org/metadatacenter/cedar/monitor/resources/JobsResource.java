@@ -73,11 +73,14 @@ public class JobsResource extends AbstractMonitorResource {
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   public Response listJobs(
-      @Parameter(description = "Return only jobs of this kind: search-index or value-sets-import. Omit it for both.")
+      @Parameter(description = "Return only jobs of this kind: search-index or value-sets-import. Omit it for both.",
+          schema = @Schema(allowableValues = {"search-index", "value-sets-import"}))
       @QueryParam(QP_KIND) Optional<String> kind,
-      @Parameter(description = "How many jobs to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many jobs to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many jobs to skip. Defaults to 0.")
+      @Parameter(description = "How many jobs to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);

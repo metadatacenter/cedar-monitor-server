@@ -125,7 +125,7 @@ public class MonitorRoutesAndPermissionsTest {
 
   @BeforeAll
   public static void oneTimeSetUp() throws Exception {
-    when(LOG_QUERY_DAO.dbTimeShare(any(Instant.class), any(Instant.class), anyInt()))
+    when(LOG_QUERY_DAO.dbTimeShare(any(Instant.class), any(Instant.class), anyInt(), anyInt()))
         .thenReturn(new QueryResult(List.of(), List.of(), 0, false, null, 0, true,
             "test fixture", List.of()));
     SERVER.before();
@@ -227,7 +227,7 @@ public class MonitorRoutesAndPermissionsTest {
     for (Map.Entry<String, String> entry : cases.entrySet()) {
       HttpRequest request = HttpRequest.newBuilder()
           .uri(URI.create("http://localhost:" + SERVER.getLocalPort()
-              + "/resources/lookup?input=" + URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8)))
+              + "/resources/lookup?q=" + URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8)))
           .header("Authorization", adminUserAuthHeader)
           .GET().build();
       HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
@@ -248,7 +248,7 @@ public class MonitorRoutesAndPermissionsTest {
 
   private static JsonNode lookUp(String input) throws Exception {
     HttpResponse<String> response = adminGet("/resources/lookup"
-        + (input == null ? "" : "?input=" + URLEncoder.encode(input, StandardCharsets.UTF_8)));
+        + (input == null ? "" : "?q=" + URLEncoder.encode(input, StandardCharsets.UTF_8)));
     Assertions.assertEquals(200, response.statusCode(), input + ": " + response.body());
     return JsonMapper.STRICT_MAPPER.readTree(response.body());
   }
@@ -336,7 +336,7 @@ public class MonitorRoutesAndPermissionsTest {
     Assertions.assertEquals(0, result.path("rowCount").asInt(), response.body());
     Assertions.assertEquals("test fixture", result.path("source").asText(), response.body());
     verify(LOG_QUERY_DAO, atLeastOnce())
-        .dbTimeShare(any(Instant.class), any(Instant.class), anyInt());
+        .dbTimeShare(any(Instant.class), any(Instant.class), anyInt(), anyInt());
   }
 
   /**

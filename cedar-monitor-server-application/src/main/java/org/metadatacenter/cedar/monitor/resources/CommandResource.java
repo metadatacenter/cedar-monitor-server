@@ -32,7 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.metadatacenter.constant.CedarQueryParameters.QP_INPUT;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_Q;
 import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
 
 @Path("/resources")
@@ -79,7 +79,7 @@ public class CommandResource extends AbstractMonitorResource {
   public Response lookUpResource(
       @Parameter(description = "The string to resolve. Leading and trailing space is trimmed; the "
           + "sanitized form is echoed in the response.")
-      @QueryParam(QP_INPUT) String input) throws CedarException {
+      @QueryParam(QP_Q) String input) throws CedarException {
 
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);

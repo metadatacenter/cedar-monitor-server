@@ -296,6 +296,8 @@ public class LogListingPagingTest {
     assertEquals(2, trace.get("spans").size());
     assertTrue(trace.get("truncated").asBoolean(), trace.toString());
     assertFalse(get("/logs/trace/trace-capped").get("truncated").asBoolean());
+    assertEquals(400, status("/logs/trace/trace-capped?max_spans=0"));
+    assertEquals(400, status("/logs/trace/trace-capped?max_spans=2001"));
   }
 
   // ---- raw Cypher log --------------------------------------------------------------------------
@@ -495,9 +497,10 @@ public class LogListingPagingTest {
 
   @Test
   public void dbShareAcceptsALimitOf500AndRefusesOneOutsideItsRange() throws Exception {
-    assertEquals(200, status("/logs/db-share?limit=500&" + RANGE));
+    assertEquals(200, status("/logs/db-share?limit=500&offset=0&" + RANGE));
     assertEquals(400, status("/logs/db-share?limit=501&" + RANGE));
     assertEquals(400, status("/logs/db-share?limit=0&" + RANGE));
+    assertEquals(400, status("/logs/db-share?offset=-1&" + RANGE));
   }
 
   @Test

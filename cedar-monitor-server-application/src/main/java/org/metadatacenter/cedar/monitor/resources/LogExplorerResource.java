@@ -86,9 +86,11 @@ public class LogExplorerResource extends AbstractMonitorResource {
       @Parameter(description = "Keep only requests whose handler took at least this many milliseconds. "
           + "Zero and negative values are treated as no filter.")
       @QueryParam(QP_MIN_DURATION_MS) Long minDurationMs,
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many matching rows to skip, from 0 to 10000. Defaults to 0.")
+      @Parameter(description = "How many matching rows to skip, from 0 to 10000. Defaults to 0.",
+          schema = @Schema(minimum = "0", maximum = "10000", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
     refuseRenamedParameter("minDurationMs", QP_MIN_DURATION_MS);
@@ -125,9 +127,11 @@ public class LogExplorerResource extends AbstractMonitorResource {
       @Parameter(description = "Keep only statements that took at least this many milliseconds. Zero and "
           + "negative values are treated as no filter.")
       @QueryParam(QP_MIN_DURATION_MS) Long minDurationMs,
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many matching rows to skip, from 0 to 10000. Defaults to 0.")
+      @Parameter(description = "How many matching rows to skip, from 0 to 10000. Defaults to 0.",
+          schema = @Schema(minimum = "0", maximum = "10000", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
     refuseRenamedParameter("minDurationMs", QP_MIN_DURATION_MS);
@@ -157,12 +161,14 @@ public class LogExplorerResource extends AbstractMonitorResource {
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response requestOutliers(
-      @Parameter(description = "Which kind of outlier to return, `SLOW` or `ERROR`. Matched case-insensitively. "
-          + "Omit to return both.", schema = @Schema(allowableValues = {"SLOW", "ERROR"}))
+      @Parameter(description = "Which kind of outlier to return, `slow` or `error`. Matched case-insensitively. "
+          + "Omit to return both.", schema = @Schema(allowableValues = {"slow", "error"}))
       @QueryParam(QP_KIND) String kind,
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many rows to skip. Defaults to 0.")
+      @Parameter(description = "How many rows to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
     PagedQuery page = page(limit, offset);
@@ -189,9 +195,11 @@ public class LogExplorerResource extends AbstractMonitorResource {
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response cypherOutliers(
-      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many rows to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many rows to skip. Defaults to 0.")
+      @Parameter(description = "How many rows to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     authorize(buildRequestContext());
     PagedQuery page = page(limit, offset);
