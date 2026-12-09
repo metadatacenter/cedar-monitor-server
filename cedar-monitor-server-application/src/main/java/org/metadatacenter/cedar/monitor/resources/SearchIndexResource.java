@@ -101,7 +101,7 @@ public class SearchIndexResource extends AbstractMonitorResource {
 
     String forwardBody = FORCE_BODY;
     if (c.request().getRequestBody().asJson() != null) {
-      JsonNode body = c.request().getRequestBody().mustHaveOnly("force").asJson();
+      JsonNode body = c.request().getRequestBody().mustHaveOnly("force").requireJson();
       if (!body.isObject()) {
         return CedarResponse.badRequest().message("The request body must be a JSON object").build();
       }
