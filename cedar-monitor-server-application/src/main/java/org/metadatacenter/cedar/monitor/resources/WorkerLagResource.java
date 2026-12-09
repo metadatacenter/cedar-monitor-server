@@ -16,6 +16,7 @@ import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.rest.context.CedarRequestContext;
 import org.metadatacenter.server.logging.dao.query.LogQueryDAO;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
+import org.jspecify.annotations.Nullable;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
@@ -136,7 +137,7 @@ public class WorkerLagResource extends AbstractMonitorResource {
    * up-to-date one. A negative lag is left as OK: it means the log database's clock and the row's
    * timestamp disagree, which is worth seeing on the page but is not the worker falling behind.
    */
-  private static String verdict(Long worstLagSeconds) {
+  private static String verdict(@Nullable Long worstLagSeconds) {
     if (worstLagSeconds == null) {
       return "UNKNOWN";
     }

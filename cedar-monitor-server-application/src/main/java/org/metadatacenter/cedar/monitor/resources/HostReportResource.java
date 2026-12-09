@@ -15,6 +15,7 @@ import org.metadatacenter.config.environment.CedarEnvironmentVariable;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.rest.context.CedarRequestContext;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
+import org.jspecify.annotations.Nullable;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -118,7 +119,7 @@ public class HostReportResource extends AbstractMonitorResource {
   }
 
   /** CEDAR_HOME as this service resolved it, or null where the sandbox does not carry it. */
-  private String cedarHome() {
+  private @Nullable String cedarHome() {
     return CedarConfig.getInstanceEnvironment().get(CedarEnvironmentVariable.CEDAR_HOME.getName());
   }
 }

@@ -25,6 +25,7 @@ import org.metadatacenter.server.security.model.auth.CedarNodeMaterializedPermis
 import org.metadatacenter.server.security.model.auth.CedarNodePermissionsWithExtract;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
 import org.metadatacenter.util.artifact.ArtifactReportUtil;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,7 +58,7 @@ public class ResourceInfoArtifact extends AbstractMonitorResource {
 
   private static final Logger log = LoggerFactory.getLogger(ResourceInfoArtifact.class);
 
-  private static NodeSearchingService nodeSearchingService;
+  private static @Nullable NodeSearchingService nodeSearchingService;
 
   public ResourceInfoArtifact(CedarConfig cedarConfig) {
     super(cedarConfig);
@@ -65,6 +66,10 @@ public class ResourceInfoArtifact extends AbstractMonitorResource {
 
   public static void injectServices(NodeSearchingService nodeSearchingService) {
     ResourceInfoArtifact.nodeSearchingService = nodeSearchingService;
+  }
+
+  private static NodeSearchingService searchService() {
+    return injected(nodeSearchingService, "ResourceInfoArtifact's search service");
   }
 
   @GET
@@ -227,7 +232,7 @@ public class ResourceInfoArtifact extends AbstractMonitorResource {
     Map<String, Object> opensearch = new HashMap<>();
     r.put("opensearch", opensearch);
 
-    opensearch.put("document", readStore(opensearch, "OpenSearch", () -> nodeSearchingService.getDocumentByCedarId(aid)));
+    opensearch.put("document", readStore(opensearch, "OpenSearch", () -> searchService().getDocumentByCedarId(aid)));
   }
 
 }

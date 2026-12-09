@@ -16,6 +16,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.model.ServerName;
@@ -66,7 +67,7 @@ public class SearchIndexResource extends AbstractMonitorResource {
       description = "Force or not.")
   public static final class ForceRequest {
     @Schema(description = "Force the regeneration, or not")
-    public Boolean force;
+    public @Nullable Boolean force;
   }
 
   @POST

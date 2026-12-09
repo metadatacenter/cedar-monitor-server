@@ -17,6 +17,7 @@ import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.id.CedarFQResourceId;
 import org.metadatacenter.rest.context.CedarRequestContext;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -136,7 +137,7 @@ public class CommandResource extends AbstractMonitorResource {
     return Response.ok().entity(response).build();
   }
 
-  private String buildPath(String sanitizedInput, Map<String, Object> request, Map<String, Object> response) {
+  private @Nullable String buildPath(String sanitizedInput, Map<String, Object> request, Map<String, Object> response) {
     String path = null;
     try {
       URL url = new URL(sanitizedInput);
@@ -151,7 +152,7 @@ public class CommandResource extends AbstractMonitorResource {
     return path;
   }
 
-  private List<NameValuePair> buildParams(String sanitizedInput, Map<String, Object> request,
+  private @Nullable List<NameValuePair> buildParams(String sanitizedInput, Map<String, Object> request,
                                           Map<String, Object> response) {
     List<NameValuePair> params = null;
     try {
@@ -166,7 +167,7 @@ public class CommandResource extends AbstractMonitorResource {
     return params;
   }
 
-  private CedarFQResourceId parseResourceSelector(String value) {
+  private @Nullable CedarFQResourceId parseResourceSelector(@Nullable String value) {
     if (value == null) return null;
     // Existing diagnostic input also accepts user/group/category IRIs.
     CedarFQResourceId legacy = CedarFQResourceId.build(value);
@@ -178,7 +179,7 @@ public class CommandResource extends AbstractMonitorResource {
     }
   }
 
-  private CedarFQResourceId detectResourceIdInInput(String sanitizedInput, Map<String, Object> response) {
+  private @Nullable CedarFQResourceId detectResourceIdInInput(String sanitizedInput, Map<String, Object> response) {
     CedarFQResourceId resourceId = parseResourceSelector(sanitizedInput);
     if (resourceId == null) {
       response.put(ERROR_PHASE, "inputParsing");
@@ -186,7 +187,7 @@ public class CommandResource extends AbstractMonitorResource {
     return resourceId;
   }
 
-  private CedarFQResourceId detectResourceIdInPath(String path, Map<String, Object> response) {
+  private @Nullable CedarFQResourceId detectResourceIdInPath(@Nullable String path, Map<String, Object> response) {
     if (path != null) {
       CedarFQResourceId resourceId = parseResourceSelector(path);
       if (resourceId == null) {
@@ -197,7 +198,7 @@ public class CommandResource extends AbstractMonitorResource {
     return null;
   }
 
-  private CedarFQResourceId detectResourceIdInQuery(List<NameValuePair> params, Map<String, Object> response) {
+  private @Nullable CedarFQResourceId detectResourceIdInQuery(@Nullable List<NameValuePair> params, Map<String, Object> response) {
     if (params != null) {
       for (NameValuePair pair : params) {
         CedarFQResourceId resourceId = parseResourceSelector(pair.getValue());

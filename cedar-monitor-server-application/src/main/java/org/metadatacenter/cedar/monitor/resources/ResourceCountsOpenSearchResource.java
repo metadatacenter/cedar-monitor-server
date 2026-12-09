@@ -36,7 +36,7 @@ import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
 public class ResourceCountsOpenSearchResource extends AbstractMonitorResource {
 
   private static final Logger log = LoggerFactory.getLogger(ResourceCountsOpenSearchResource.class);
-  private static NodeSearchingService nodeSearchingService;
+  private final NodeSearchingService nodeSearchingService;
 
   public ResourceCountsOpenSearchResource(CedarConfig cedarConfig) {
     super(cedarConfig);

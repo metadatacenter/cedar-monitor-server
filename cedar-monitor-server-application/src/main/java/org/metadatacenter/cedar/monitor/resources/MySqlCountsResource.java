@@ -15,6 +15,7 @@ import org.metadatacenter.config.HibernateConfig;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.rest.context.CedarRequestContext;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -302,13 +303,13 @@ public class MySqlCountsResource extends AbstractMonitorResource {
    * Total one database from the tables read for it, so the card has a figure per database without
    * the caller adding the columns up itself.
    */
-  private void summarize(Map<String, Object> database) {
+  private void summarize(@Nullable Map<String, Object> database) {
     if (database == null) {
       return;
     }
     List<Map<String, Object>> tables = tablesOf(database);
     tables.sort(Comparator.comparingLong(
-        (Map<String, Object> table) -> (Long) table.get("totalBytes")).reversed()
+        (Map<String, Object> table) -> bytes(table, "totalBytes")).reversed()
         .thenComparing(table -> (String) table.get("name")));
 
     long data = 0;
@@ -318,9 +319,9 @@ public class MySqlCountsResource extends AbstractMonitorResource {
     long exact = 0;
     boolean anyExact = false;
     for (Map<String, Object> table : tables) {
-      data += (Long) table.get("dataBytes");
-      index += (Long) table.get("indexBytes");
-      free += (Long) table.get("freeBytes");
+      data += bytes(table, "dataBytes");
+      index += bytes(table, "indexBytes");
+      free += bytes(table, "freeBytes");
       Long rows = (Long) table.get("rowsApproximate");
       if (rows != null) {
         approximate += rows;
@@ -340,16 +341,31 @@ public class MySqlCountsResource extends AbstractMonitorResource {
     database.put("freeBytes", free);
   }
 
+  /** A byte figure readTables recorded for every table it read. */
+  private static long bytes(Map<String, Object> table, String key) {
+    if (table.get(key) instanceof Long value) {
+      return value;
+    }
+    throw new IllegalStateException("Table " + table.get("name") + " was read without " + key);
+  }
+
   @SuppressWarnings("unchecked")
   private List<Map<String, Object>> tablesOf(Map<String, Object> database) {
-    return (List<Map<String, Object>>) database.get("tables");
+    List<Map<String, Object>> tables = (List<Map<String, Object>>) database.get("tables");
+    if (tables == null) {
+      throw new IllegalStateException("Database " + database.get("name") + " was recorded without its tables");
+    }
+    return tables;
   }
 
   private Map<String, Object> findTable(Map<String, Map<String, Object>> databases, String schema,
                                         String name) {
-    for (Map<String, Object> table : tablesOf(databases.get(schema))) {
-      if (name.equals(table.get("name"))) {
-        return table;
+    Map<String, Object> database = databases.get(schema);
+    if (database != null) {
+      for (Map<String, Object> table : tablesOf(database)) {
+        if (name.equals(table.get("name"))) {
+          return table;
+        }
       }
     }
     throw new IllegalStateException("No table " + schema + "." + name + " was read for this report");
@@ -364,7 +380,7 @@ public class MySqlCountsResource extends AbstractMonitorResource {
     return "`" + identifier.replace("`", "``") + "`";
   }
 
-  private Long nullableLong(ResultSet rows, String column) throws SQLException {
+  private @Nullable Long nullableLong(ResultSet rows, String column) throws SQLException {
     long value = rows.getLong(column);
     return rows.wasNull() ? null : value;
   }
@@ -374,7 +390,7 @@ public class MySqlCountsResource extends AbstractMonitorResource {
     return rows.wasNull() ? 0L : value;
   }
 
-  private String isoOrNull(Timestamp timestamp) {
+  private @Nullable String isoOrNull(@Nullable Timestamp timestamp) {
     return timestamp == null ? null : timestamp.toInstant().toString();
   }
 
@@ -382,7 +398,7 @@ public class MySqlCountsResource extends AbstractMonitorResource {
    * The {@code host:port} a JDBC URL points at, for a card that says which server it read. The URL
    * holds no password, so there is nothing in it to redact.
    */
-  private String serverOf(String url) {
+  private @Nullable String serverOf(String url) {
     int start = url.indexOf("//");
     if (start < 0) {
       return null;
@@ -392,7 +408,7 @@ public class MySqlCountsResource extends AbstractMonitorResource {
     return end < 0 ? rest : rest.substring(0, end);
   }
 
-  private String schemaOf(String url) {
+  private @Nullable String schemaOf(String url) {
     int start = url.indexOf("//");
     if (start < 0) {
       return null;

@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.monitor;
 
+import org.jspecify.annotations.Nullable;
 import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
 import org.metadatacenter.cedar.monitor.resources.*;
@@ -28,12 +29,21 @@ import org.metadatacenter.server.search.util.IndexUtils;
 
 public class MonitorServerApplication extends CedarMicroserviceApplication<MonitorServerConfiguration> {
 
-  private CedarHibernateBundle<MonitorServerConfiguration> hibernate;
-  private ApplicationRequestLogDAO requestLogDAO;
-  private ApplicationCypherLogDAO cypherLogDAO;
-  private AggregationQueryDAO aggregationQueryDAO;
-  private LogExplorerDAO logExplorerDAO;
-  private LogQueryDAO logQueryDAO;
+  // Built in initializeWithBootstrap and initializeApp, which Dropwizard runs before runApp reads them.
+  private @Nullable CedarHibernateBundle<MonitorServerConfiguration> hibernate;
+  private @Nullable ApplicationRequestLogDAO requestLogDAO;
+  private @Nullable ApplicationCypherLogDAO cypherLogDAO;
+  private @Nullable AggregationQueryDAO aggregationQueryDAO;
+  private @Nullable LogExplorerDAO logExplorerDAO;
+  private @Nullable LogQueryDAO logQueryDAO;
+
+  /** A service an earlier initialization step builds, or a failure naming the step that did not run. */
+  private static <T> T built(@Nullable T service, String name, String step) {
+    if (service == null) {
+      throw new IllegalStateException("The monitor's " + name + " is built in " + step + ", which runs first");
+    }
+    return service;
+  }
 
   public static void main(String[] args) throws Exception {
     new MonitorServerApplication().run(args);
@@ -65,6 +75,8 @@ public class MonitorServerApplication extends CedarMicroserviceApplication<Monit
 
   @Override
   public void initializeApp() {
+    CedarHibernateBundle<MonitorServerConfiguration> hibernate =
+        built(this.hibernate, "Hibernate bundle", "initializeWithBootstrap");
 
     requestLogDAO = new ApplicationRequestLogDAO(hibernate.getSessionFactory());
     cypherLogDAO = new ApplicationCypherLogDAO(hibernate.getSessionFactory());
@@ -88,11 +100,15 @@ public class MonitorServerApplication extends CedarMicroserviceApplication<Monit
    * over the logging database. Production always receives the Hibernate-backed DAO.
    */
   protected LogQueryDAO createLogQueryDAO() {
-    return new LogQueryDAO(hibernate.getSessionFactory());
+    return new LogQueryDAO(built(hibernate, "Hibernate bundle", "initializeWithBootstrap").getSessionFactory());
   }
 
   @Override
   public void runApp(MonitorServerConfiguration configuration, Environment environment) {
+    String step = "initializeApp";
+    AggregationQueryDAO aggregationQueryDAO = built(this.aggregationQueryDAO, "aggregation query DAO", step);
+    LogExplorerDAO logExplorerDAO = built(this.logExplorerDAO, "log explorer DAO", step);
+    LogQueryDAO logQueryDAO = built(this.logQueryDAO, "log query DAO", step);
 
     final CedarMicroserviceIndexResource index =
         new CedarMicroserviceIndexResource(cedarConfig, getServerName());
