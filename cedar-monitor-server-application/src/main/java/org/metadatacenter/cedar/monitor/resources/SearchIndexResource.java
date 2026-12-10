@@ -51,11 +51,12 @@ public class SearchIndexResource extends AbstractMonitorResource {
   private static final String REGENERATE_PATH = "command/regenerate-search-index";
 
   /**
-   * The rebuild is always forced from here.
+   * Default body sent to the resource server when the caller omits the body or {@code force}.
    *
    * <p>Unforced, the command first compares every identifier in the graph against every identifier in
    * the index to decide whether a rebuild is needed — itself a long job — and then usually declines.
-   * Someone who has opened this page and pressed the button has already decided.
+   * Someone who has opened this page and pressed the button has already decided, though a caller may
+   * still pass {@code {"force": false}} explicitly.
    */
   private static final String FORCE_BODY = "{\"force\":true}";
 

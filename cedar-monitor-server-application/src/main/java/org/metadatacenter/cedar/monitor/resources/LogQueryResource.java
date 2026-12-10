@@ -377,10 +377,6 @@ public class LogQueryResource extends AbstractMonitorResource {
    * shared private helper therefore logs every endpoint of this class as that helper (they all showed
    * up as "LogQueryResource.authorize"), which destroys per-endpoint resolution in exactly the boards
    * that group by handler. So the context is built in the endpoint method and passed in here.
-   * <p>
-   * The sibling resources (LogUsageResource, LogExplorerResource) still have the helper pattern and
-   * so still mis-attribute — noted as a follow-up; fixing it centrally means touching the shared
-   * capture in cedar-server-utils-dropwizard-library and rebuilding every service.
    */
   private void authorize(CedarRequestContext c) throws CedarException {
     c.must(c.user()).have(CedarPermission.MONITOR_READ);

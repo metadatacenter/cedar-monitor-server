@@ -169,8 +169,9 @@ public class ResourceInfoArtifact extends AbstractMonitorResource {
   }
 
   /**
-   * The gate and the gather, shared by all four routes. The artifact kind is not needed: the
-   * identifier is untyped and every store is asked the same question about it.
+   * The gate and the gather, shared by all four routes. The artifact kind resolves a bare UUID or
+   * selector into its full IRI; once resolved, the identifier is untyped and every store is asked
+   * the same question about it.
    */
   private Response artifactInfo(String id, org.metadatacenter.model.CedarResourceType type) throws CedarException {
     CedarRequestContext c = buildRequestContext();
