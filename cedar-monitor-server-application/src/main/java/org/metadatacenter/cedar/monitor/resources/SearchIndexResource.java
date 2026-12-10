@@ -16,6 +16,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.model.ServerName;
@@ -50,11 +51,12 @@ public class SearchIndexResource extends AbstractMonitorResource {
   private static final String REGENERATE_PATH = "command/regenerate-search-index";
 
   /**
-   * The rebuild is always forced from here.
+   * Default body sent to the resource server when the caller omits the body or {@code force}.
    *
    * <p>Unforced, the command first compares every identifier in the graph against every identifier in
    * the index to decide whether a rebuild is needed — itself a long job — and then usually declines.
-   * Someone who has opened this page and pressed the button has already decided.
+   * Someone who has opened this page and pressed the button has already decided, though a caller may
+   * still pass {@code {"force": false}} explicitly.
    */
   private static final String FORCE_BODY = "{\"force\":true}";
 
@@ -66,7 +68,7 @@ public class SearchIndexResource extends AbstractMonitorResource {
       description = "Force or not.")
   public static final class ForceRequest {
     @Schema(description = "Force the regeneration, or not")
-    public Boolean force;
+    public @Nullable Boolean force;
   }
 
   @POST
@@ -100,7 +102,7 @@ public class SearchIndexResource extends AbstractMonitorResource {
 
     String forwardBody = FORCE_BODY;
     if (c.request().getRequestBody().asJson() != null) {
-      JsonNode body = c.request().getRequestBody().mustHaveOnly("force").asJson();
+      JsonNode body = c.request().getRequestBody().mustHaveOnly("force").requireJson();
       if (!body.isObject()) {
         return CedarResponse.badRequest().message("The request body must be a JSON object").build();
       }

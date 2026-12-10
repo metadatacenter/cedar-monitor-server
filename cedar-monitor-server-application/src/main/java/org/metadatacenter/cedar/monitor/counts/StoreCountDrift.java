@@ -1,5 +1,7 @@
 package org.metadatacenter.cedar.monitor.counts;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.function.LongFunction;
 
 /**
@@ -36,13 +38,13 @@ public record StoreCountDrift(
     long authorityCount,
     String compared,
     long comparedCount,
-    Long expected,
+    @Nullable Long expected,
     long gap,
-    Long drift,
+    @Nullable Long drift,
     DriftStatus status,
     String label,
     String rule,
-    String note) {
+    @Nullable String note) {
 
   /**
    * How a check words itself: what it says when it holds, and what it says when it does not.

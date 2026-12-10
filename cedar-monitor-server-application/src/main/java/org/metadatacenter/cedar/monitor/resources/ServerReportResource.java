@@ -29,10 +29,10 @@ import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
  * One named server's own account of itself, read across the network.
  *
  * <p>Each route reads the matching route on the named server and hands back what it said. The
- * fan-out is left to the caller, exactly as the health-check page already does it: fifteen small
- * parallel requests from the browser return the whole matrix in the time of the slowest server, and
- * one server being down leaves fourteen cells populated instead of failing the page. Fanning out
- * here would have serialized fifteen network calls behind one request and made the slowest server
+ * fan-out is left to the caller, exactly as the health-check page already does it: small parallel
+ * requests from the browser return the whole matrix in the time of the slowest server, and one
+ * server being down leaves the remaining cells populated instead of failing the page. Fanning out
+ * here would have serialized those network calls behind one request and made the slowest server
  * the speed of every page.
  *
  * <p>What is behind these routes is documented on {@code CedarServerReportResource} and

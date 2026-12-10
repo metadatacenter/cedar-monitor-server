@@ -18,6 +18,7 @@ import org.metadatacenter.util.http.CedarResponse;
 import org.metadatacenter.util.http.ProxyUtil;
 import org.metadatacenter.util.http.ResponseRelay;
 import org.opensearch.OpenSearchStatusException;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,10 +57,21 @@ public abstract class AbstractMonitorResource extends CedarMicroserviceResource 
     }
   }
 
+  /**
+   * A service the application injects into a resource class at startup, or a precise failure where
+   * a resource is used before that injection has run.
+   */
+  protected static <T> T injected(@Nullable T service, String what) {
+    if (service == null) {
+      throw new IllegalStateException(what + " was used before the application injected it");
+    }
+    return service;
+  }
+
   /** One read of a store a diagnostic answer reports on. */
   @FunctionalInterface
   protected interface StoreRead<T> {
-    T read() throws Exception;
+    @Nullable T read() throws Exception;
   }
 
   /**
@@ -70,7 +82,7 @@ public abstract class AbstractMonitorResource extends CedarMicroserviceResource 
    * nothing gives, so an index that was down read as an artifact that had never been indexed. An
    * index that answered with an error, a missing one for instance, failed the whole answer with 500.
    */
-  protected static <T> T readStore(Map<String, Object> section, String store, StoreRead<T> read) {
+  protected static <T> @Nullable T readStore(Map<String, Object> section, String store, StoreRead<T> read) {
     try {
       return read.read();
     } catch (Exception e) {
@@ -87,7 +99,11 @@ public abstract class AbstractMonitorResource extends CedarMicroserviceResource 
    */
   protected static long openSearchCount(StoreRead<Long> read) throws CedarException {
     try {
-      return read.read();
+      Long count = read.read();
+      if (count == null) {
+        throw new CedarProcessingException("OpenSearch answered a count request with no count");
+      }
+      return count;
     } catch (CedarException e) {
       throw e;
     } catch (OpenSearchStatusException e) {
@@ -178,7 +194,7 @@ public abstract class AbstractMonitorResource extends CedarMicroserviceResource 
     return render(server, ProxyUtil.proxyPost(serverConfig.getBase() + relativePath, c, body));
   }
 
-  private ServerConfig configFor(String server) {
+  private @Nullable ServerConfig configFor(String server) {
     ServerName serverName = ServerName.forName(server);
     ServerConfig serverConfig = serverName == null ? null : cedarConfig.getServers().get(serverName);
     return serverConfig == null || serverConfig.getBase() == null ? null : serverConfig;

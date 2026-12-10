@@ -40,7 +40,7 @@ import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
  * gulp build that finished long ago, Keycloak reads its own from {@code standalone.xml}, and the
  * admin and caDSR tools are processes that exist only while a command runs. Leaving them off the
  * page did not make them stop consuming variables — it made a matrix that looked complete while
- * covering fifteen of the twenty-two components the descriptor knows about.
+ * covering only the running servers rather than every component the descriptor knows about.
  *
  * <p>So there are two routes here, and they answer different questions from the per-service one.
  * {@code /declarations} is the static table: which components declare which variables, with no value
@@ -131,8 +131,8 @@ public class EnvironmentModelResource extends AbstractMonitorResource {
    * variable missing from that enum is missing from the boot-time sandbox report, from every
    * service's environment report, and from this page's matrix — while still being read, because a
    * consumer that calls {@code System.getenv} directly does not consult the enum. The log
-   * aggregation jobs in the worker do exactly that, which is how a variable that switches
-   * aggregation on and off came to be invisible to the tool built to show the environment.
+   * aggregation jobs in the worker used to do exactly that, which is how a variable that switches
+   * aggregation on and off was once invisible to the tool built to show the environment.
    *
    * <p>A name here is not an unused variable. Most of these are read by the infrastructure layer -
    * nginx templates, docker-compose, the Mongo and Keycloak init scripts, the shell profiles - none of

@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.monitor.host;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -76,18 +77,18 @@ public final class HostInspector {
    */
   public record RepositoryState(
       String repository,
-      String branch,
-      String commit,
-      String committedAt,
-      Integer uncommittedFiles,
-      Integer ahead,
-      Integer behind,
-      String upstream,
-      String error) {
+      @Nullable String branch,
+      @Nullable String commit,
+      @Nullable String committedAt,
+      @Nullable Integer uncommittedFiles,
+      @Nullable Integer ahead,
+      @Nullable Integer behind,
+      @Nullable String upstream,
+      @Nullable String error) {
   }
 
   /** Every git repository directly under {@code cedarHome}, read in parallel, sorted by name. */
-  public static List<RepositoryState> repositories(String cedarHome) {
+  public static List<RepositoryState> repositories(@Nullable String cedarHome) {
     if (cedarHome == null || cedarHome.isBlank()) {
       return List.of();
     }
@@ -264,7 +265,7 @@ public final class HostInspector {
    * multi-gigabyte file last written to seconds ago is a log nothing is rotating, and this is the
    * shape production's nginx access log had while going unrotated for a year.
    */
-  public static Map<String, Object> logFiles(String directory) {
+  public static Map<String, Object> logFiles(@Nullable String directory) {
     return logFiles(directory, Files::walk);
   }
 
@@ -274,7 +275,7 @@ public final class HostInspector {
     Stream<Path> walk(Path root) throws IOException;
   }
 
-  static Map<String, Object> logFiles(String directory, TreeWalk treeWalk) {
+  static Map<String, Object> logFiles(@Nullable String directory, TreeWalk treeWalk) {
     Map<String, Object> report = new LinkedHashMap<>();
     report.put("directory", directory);
 

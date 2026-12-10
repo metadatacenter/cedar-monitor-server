@@ -33,6 +33,7 @@ import org.metadatacenter.server.security.model.user.CedarUser;
 import org.metadatacenter.server.security.model.user.ResourcePublicationStatusFilter;
 import org.metadatacenter.server.security.model.user.ResourceVersionFilter;
 import org.metadatacenter.server.service.UserService;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,8 +56,8 @@ public class ResourceInfoUser extends AbstractMonitorResource {
 
   private static final Logger log = LoggerFactory.getLogger(ResourceInfoUser.class);
 
-  private static UserService userService;
-  private static NodeSearchingService nodeSearchingService;
+  private static @Nullable UserService userService;
+  private static @Nullable NodeSearchingService nodeSearchingService;
 
   public ResourceInfoUser(CedarConfig cedarConfig) {
     super(cedarConfig);
@@ -65,6 +66,10 @@ public class ResourceInfoUser extends AbstractMonitorResource {
   public static void injectServices(UserService userService, NodeSearchingService nodeSearchingService) {
     ResourceInfoUser.userService = userService;
     ResourceInfoUser.nodeSearchingService = nodeSearchingService;
+  }
+
+  private static NodeSearchingService searchService() {
+    return injected(nodeSearchingService, "ResourceInfoUser's search service");
   }
 
   @GET
@@ -100,7 +105,7 @@ public class ResourceInfoUser extends AbstractMonitorResource {
     UserServiceSession userSession = dataServices.getUserServiceSession(c);
     Neo4JProxies proxies = dataServices.getProxies();
 
-    CedarUser cedarUser = userService.findUser(uid);
+    CedarUser cedarUser = injected(userService, "ResourceInfoUser's user service").findUser(uid);
     if (cedarUser != null) {
       readUserInfo(r, uid, cedarUser, proxies, userSession);
     }
@@ -205,7 +210,7 @@ public class ResourceInfoUser extends AbstractMonitorResource {
     List<String> resourceTypes = new ArrayList<>();
     resourceTypes.add(resourceType.getValue());
     Long count = readStore(opensearch, "OpenSearch",
-        () -> nodeSearchingService.searchAccessibleResourceCountByUser(resourceTypes, role, cedarUser));
+        () -> searchService().searchAccessibleResourceCountByUser(resourceTypes, role, cedarUser));
     return count == null ? -1 : count;
   }
 

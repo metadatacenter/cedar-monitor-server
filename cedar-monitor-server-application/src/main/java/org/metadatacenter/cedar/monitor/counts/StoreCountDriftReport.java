@@ -1,5 +1,7 @@
 package org.metadatacenter.cedar.monitor.counts;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,7 +55,7 @@ public record StoreCountDriftReport(
       long openSearchTemplate,
       long openSearchInstance,
       long openSearchFolder,
-      Integer keycloakUser) {
+      @Nullable Integer keycloakUser) {
   }
 
   private static final String INDEX_RULE =

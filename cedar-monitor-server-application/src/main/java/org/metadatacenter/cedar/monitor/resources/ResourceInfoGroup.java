@@ -22,6 +22,7 @@ import org.metadatacenter.server.security.model.auth.CedarGroupUsers;
 import org.metadatacenter.server.security.model.auth.CedarNodeMaterializedPermissions;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
 import org.metadatacenter.server.security.model.permission.resource.ResourceRole;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +43,7 @@ public class ResourceInfoGroup extends AbstractMonitorResource {
 
   private static final Logger log = LoggerFactory.getLogger(ResourceInfoGroup.class);
 
-  private static NodeSearchingService nodeSearchingService;
+  private static @Nullable NodeSearchingService nodeSearchingService;
 
   public ResourceInfoGroup(CedarConfig cedarConfig) {
     super(cedarConfig);
@@ -50,6 +51,10 @@ public class ResourceInfoGroup extends AbstractMonitorResource {
 
   public static void injectServices(NodeSearchingService nodeSearchingService) {
     ResourceInfoGroup.nodeSearchingService = nodeSearchingService;
+  }
+
+  private static NodeSearchingService searchService() {
+    return injected(nodeSearchingService, "ResourceInfoGroup's search service");
   }
 
   @GET
@@ -102,7 +107,7 @@ public class ResourceInfoGroup extends AbstractMonitorResource {
     r.put("groupUsers", groupUsers);
 
     Map<String, Object> opensearch = new HashMap<>();
-    r.put("searchCedarIds", readStore(opensearch, "OpenSearch", () -> nodeSearchingService.findAllCedarIdsForGroup(gid)));
+    r.put("searchCedarIds", readStore(opensearch, "OpenSearch", () -> searchService().findAllCedarIdsForGroup(gid)));
 
     String viewerKey = CedarNodeMaterializedPermissions.getKey(gid.getId(), ResourceRole.VIEWER);
     String editorKey = CedarNodeMaterializedPermissions.getKey(gid.getId(), ResourceRole.EDITOR);
