@@ -79,6 +79,8 @@ public class MonitorRoutesAndPermissionsTest {
     environment.put("CEDAR_MONITOR_HTTP_PORT", "0");
     environment.put("CEDAR_MONITOR_ADMIN_PORT", "0");
     environment.put("CEDAR_REDIS_PERSISTENT_PORT", "1");
+    environment.put("CEDAR_TERMINOLOGY_SERVER_HOST", "127.0.0.1");
+    environment.put("CEDAR_TERMINOLOGY_HTTP_PORT", "1");
     environment.put("CEDAR_RESOURCE_SERVER_HOST", "127.0.0.1");
     environment.put("CEDAR_RESOURCE_HTTP_PORT", "1");
     environment.put("CEDAR_ARTIFACT_SERVER_HOST", "127.0.0.1");
