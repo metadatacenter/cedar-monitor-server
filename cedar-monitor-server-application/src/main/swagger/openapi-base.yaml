@@ -74,9 +74,35 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TerminologySnapshot"
+    TerminologyCheck:
+      type: object
+      properties:
+        status:
+          type: string
+        lastChecked:
+          type: string
+        nextCheck:
+          type: string
+        upstream:
+          type: string
+        reason:
+          type: string
+        failures:
+          type: integer
+          format: int32
+        candidate:
+          type: string
+        approval:
+          type: string
     TerminologyReport:
       type: object
       properties:
+        refreshEnabled:
+          type: boolean
+        checks:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/TerminologyCheck"
         failedIngests:
           type: array
           items:
