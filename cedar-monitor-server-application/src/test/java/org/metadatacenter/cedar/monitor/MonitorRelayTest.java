@@ -66,6 +66,8 @@ public class MonitorRelayTest {
     environment.put("CEDAR_REDIS_PERSISTENT_PORT", "1");
     environment.put("CEDAR_OPENSEARCH_HOST", "127.0.0.1");
     environment.put("CEDAR_OPENSEARCH_REST_PORT", "1");
+    environment.put("CEDAR_TERMINOLOGY_SERVER_HOST", "127.0.0.1");
+    environment.put("CEDAR_TERMINOLOGY_HTTP_PORT", Integer.toString(RESOURCE_SERVER.getAddress().getPort()));
     environment.put("CEDAR_RESOURCE_SERVER_HOST", "127.0.0.1");
     environment.put("CEDAR_RESOURCE_HTTP_PORT", Integer.toString(RESOURCE_SERVER.getAddress().getPort()));
     environment.put("CEDAR_ARTIFACT_SERVER_HOST", "127.0.0.1");
@@ -192,6 +194,17 @@ public class MonitorRelayTest {
 
     assertEquals(404, response.statusCode(), response.body());
     assertEquals(List.of(), RECEIVED, "nothing reached the resource server");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"/terminology-report,200", "/terminology-report/DOID,200", "/terminology-report/UNKNOWN,404",
+      "/terminology-report,503"})
+  void relaysTerminologyWithCallerCredential(String path, int status) throws Exception {
+    answer(status, "{\"data\":true}");
+    var response = send(HttpRequest.newBuilder(monitor(path)).GET());
+    assertEquals(status, response.statusCode(), response.body());
+    assertEquals(answerBody, response.body());
+    assertEquals(List.of(new Received("GET", path, adminAuthHeader, "")), RECEIVED);
   }
 
   private static void answer(int status, String body) {
