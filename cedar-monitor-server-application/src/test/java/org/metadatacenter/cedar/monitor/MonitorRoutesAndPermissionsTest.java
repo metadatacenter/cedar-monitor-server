@@ -241,6 +241,59 @@ public class MonitorRoutesAndPermissionsTest {
     }
   }
 
+  @Test
+  void releaseImpactRequiresCurrentAdminPermissionsIdentityAndApprovedBytes(
+      @org.junit.jupiter.api.io.TempDir java.nio.file.Path temp) throws Exception {
+    var settings = SERVER.getConfiguration();
+    var config = CedarConfig.getInstance(CedarEnvironmentVariableProvider.getFor(SystemComponent.SERVER_MONITOR));
+    var users = TestAuthUtil.getInMemoryUserService(config);
+    var admin = TestAuthUtil.getAdminUser(config);
+    var viewer = TestAuthUtil.getTestUser1(config);
+    var monitor = org.metadatacenter.server.security.model.auth.CedarPermission.MONITOR_READ.getPermissionName();
+    String route = "/release-impact";
+    Assertions.assertEquals(204, adminGet(route).statusCode());
+    try {
+      String json = java.nio.file.Files.readString(
+          java.nio.file.Path.of(ResourceHelpers.resourceFilePath("release-impact.json")))
+          .replace("1800000000", Long.toString(Instant.now().getEpochSecond()));
+      var file = java.nio.file.Files.writeString(temp.toRealPath().resolve("approved.json"), json);
+      settings.releaseImpactFile = file.toString();
+      settings.releaseImpactSha256 = java.util.HexFormat.of().formatHex(
+          java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(file)));
+      settings.releaseImpactAdministrator = admin.getId();
+      HttpResponse<String> response = adminGet(route);
+      Assertions.assertEquals(200, response.statusCode(), response.body());
+      Assertions.assertTrue(response.headers().firstValue("Cache-Control").orElseThrow().contains("no-store"));
+      var body = JsonMapper.STRICT_MAPPER.readTree(response.body());
+      Assertions.assertEquals(25, body.path("counts").path("fields").intValue());
+      Assertions.assertEquals(5, body.path("counts").path("unresolved").intValue());
+      Assertions.assertFalse(body.has("corpus") || body.has("run") || body.has("manifestSha256"));
+
+      users.replaceRolesAndPermissions(viewer.getResourceId(), List.of(), List.of(monitor));
+      URI uri = URI.create("http://localhost:" + SERVER.getLocalPort() + route);
+      var denied = CLIENT.send(HttpRequest.newBuilder(uri).header("Authorization", normalUserAuthHeader)
+          .GET().build(), HttpResponse.BodyHandlers.ofString());
+      Assertions.assertEquals(403, denied.statusCode());
+      Assertions.assertFalse(denied.body().contains("EXAMPLE"));
+      settings.releaseImpactAdministrator = viewer.getId();
+      Assertions.assertEquals(403, adminGet(route).statusCode());
+      settings.releaseImpactAdministrator = admin.getId();
+      users.replaceRolesAndPermissions(admin.getResourceId(), List.of(), List.of(monitor));
+      Assertions.assertEquals(403, adminGet(route).statusCode());
+      users.createUser(admin);
+      java.nio.file.Files.writeString(file, json + " ");
+      Assertions.assertEquals(204, adminGet(route).statusCode());
+      java.nio.file.Files.delete(file);
+      Assertions.assertEquals(204, adminGet(route).statusCode());
+    } finally {
+      users.createUser(viewer);
+      users.createUser(admin);
+      settings.releaseImpactAdministrator = "";
+      settings.releaseImpactFile = "";
+      settings.releaseImpactSha256 = "";
+    }
+  }
+
   private static HttpResponse<String> adminGet(String path) throws Exception {
     return CLIENT.send(HttpRequest.newBuilder()
         .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + path))
