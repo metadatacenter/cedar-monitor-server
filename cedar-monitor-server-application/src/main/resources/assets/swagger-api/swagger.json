@@ -2223,54 +2223,6 @@
         "tags" : [ "Queues" ]
       }
     },
-    "/release-impact" : {
-      "get" : {
-        "operationId" : "report",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/View"
-                }
-              }
-            },
-            "description" : "Structural impact. Counts are absent for sparse cohorts."
-          },
-          "204" : {
-            "content" : {
-              "application/json" : { }
-            },
-            "description" : "No report available"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Administrator access required"
-          }
-        },
-        "security" : [ {
-          "api_key" : [ ]
-        } ],
-        "summary" : "Read a reviewed template release simulation as the designated administrator",
-        "tags" : [ "Terminology report" ]
-      }
-    },
     "/resources/counts" : {
       "get" : {
         "description" : "Report graph, document-store, search-index and Keycloak totals, and the drift report that says which of the differences between them are expected. Document counts are obtained through resource and artifact; a failed count does not become zero.",
@@ -3713,39 +3665,6 @@
             "items" : {
               "$ref" : "#/components/schemas/DeclaredEnvironmentVariable"
             }
-          }
-        }
-      },
-      "Counts" : {
-        "type" : "object",
-        "properties" : {
-          "fields" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "membership" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "metadataOrPath" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "pinned" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "templates" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "unchanged" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "unresolved" : {
-            "type" : "integer",
-            "format" : "int32"
           }
         }
       },
@@ -6653,37 +6572,6 @@
             "items" : {
               "$ref" : "#/components/schemas/UserStat"
             }
-          }
-        }
-      },
-      "View" : {
-        "type" : "object",
-        "properties" : {
-          "after" : {
-            "type" : "string"
-          },
-          "before" : {
-            "type" : "string"
-          },
-          "counts" : {
-            "$ref" : "#/components/schemas/Counts"
-          },
-          "generatedAt" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "inventoryComplete" : {
-            "type" : "boolean"
-          },
-          "policy" : {
-            "type" : "string"
-          },
-          "schemaVersion" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "source" : {
-            "type" : "string"
           }
         }
       },
