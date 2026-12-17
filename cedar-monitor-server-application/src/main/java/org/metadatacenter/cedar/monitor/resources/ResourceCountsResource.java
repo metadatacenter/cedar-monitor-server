@@ -123,7 +123,9 @@ public class ResourceCountsResource extends AbstractMonitorResource {
 
     Neo4JProxyFilesystemResource fsNeo4JProxy = dataServices.getProxies().filesystemResource();
     long fieldTotalCount = fsNeo4JProxy.getTotalCount(CedarResourceType.FIELD);
+    long valueConstraintTotalCount = fsNeo4JProxy.getTotalCount(CedarResourceType.VALUE_CONSTRAINT);
     neo4j.put("field", fieldTotalCount);
+    neo4j.put("valueConstraint", valueConstraintTotalCount);
     long elementTotalCount = fsNeo4JProxy.getTotalCount(CedarResourceType.ELEMENT);
     neo4j.put("element", elementTotalCount);
     long templateTotalCount = fsNeo4JProxy.getTotalCount(CedarResourceType.TEMPLATE);
@@ -135,7 +137,9 @@ public class ResourceCountsResource extends AbstractMonitorResource {
     r.put("opensearch", opensearch);
 
     long openSearchFieldCount = openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.FIELD));
+    long openSearchValueConstraintCount = openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.VALUE_CONSTRAINT));
     opensearch.put("field", openSearchFieldCount);
+    opensearch.put("valueConstraint", openSearchValueConstraintCount);
     long openSearchElementCount = openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.ELEMENT));
     opensearch.put("element", openSearchElementCount);
     long openSearchTemplateCount = openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.TEMPLATE));
@@ -167,7 +171,7 @@ public class ResourceCountsResource extends AbstractMonitorResource {
         mongoCounts.field, mongoCounts.element, mongoCounts.template, mongoCounts.instance,
         openSearchFieldCount, openSearchElementCount, openSearchTemplateCount,
         openSearchInstanceCount, openSearchFolderCount,
-        keycloakUserCount)));
+        valueConstraintTotalCount, mongoCounts.valueConstraint, openSearchValueConstraintCount, keycloakUserCount)));
 
     return Response.ok().entity(r).build();
   }

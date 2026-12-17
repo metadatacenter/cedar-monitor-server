@@ -3405,6 +3405,10 @@
           "template" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "valueConstraint" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -3458,7 +3462,7 @@
           "resourceType" : {
             "type" : "string",
             "description" : "The kind the graph recorded for the identifier.",
-            "enum" : [ "field", "element", "template", "instance" ]
+            "enum" : [ "field", "value-constraint", "element", "template", "instance" ]
           }
         }
       },
@@ -5372,7 +5376,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "folder", "field", "element", "template", "element-instance", "instance", "user", "group", "category", "message", "user-message", "process-type" ]
+            "enum" : [ "folder", "field", "value-constraint", "element", "template", "element-instance", "instance", "user", "group", "category", "message", "user-message", "process-type" ]
           },
           "uuid" : {
             "type" : "string"
@@ -5452,6 +5456,10 @@
                 "format" : "int64"
               },
               "template" : {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              "valueConstraint" : {
                 "type" : "integer",
                 "format" : "int64"
               }
@@ -5853,6 +5861,10 @@
               "template" : {
                 "type" : "integer",
                 "format" : "int64"
+              },
+              "valueConstraint" : {
+                "type" : "integer",
+                "format" : "int64"
               }
             }
           },
@@ -5907,6 +5919,10 @@
                 "type" : "integer",
                 "format" : "int64",
                 "description" : "How many of `folder` are user home folders. A subset of `folder`, not a figure\nbeside it. The search index never holds one, so this is part of what the index is\nexpected to be short by.\n"
+              },
+              "valueConstraint" : {
+                "type" : "integer",
+                "format" : "int64"
               }
             }
           },
@@ -6512,6 +6528,10 @@
             "format" : "int64"
           },
           "templateInstance" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valueConstraint" : {
             "type" : "integer",
             "format" : "int64"
           }

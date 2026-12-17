@@ -2533,6 +2533,9 @@ components:
         template:
           type: integer
           format: int64
+        valueConstraint:
+          type: integer
+          format: int64
     ArtifactDiagnosticReport:
       type: object
       additionalProperties: false
@@ -2578,6 +2581,7 @@ components:
           description: The kind the graph recorded for the identifier.
           enum:
           - field
+          - value-constraint
           - element
           - template
           - instance
@@ -4347,6 +4351,7 @@ components:
           enum:
           - folder
           - field
+          - value-constraint
           - element
           - template
           - element-instance
@@ -4428,6 +4433,9 @@ components:
               type: integer
               format: int64
             template:
+              type: integer
+              format: int64
+            valueConstraint:
               type: integer
               format: int64
     SearchIndexDocument:
@@ -4772,6 +4780,9 @@ components:
             template:
               type: integer
               format: int64
+            valueConstraint:
+              type: integer
+              format: int64
         neo4j:
           type: object
           additionalProperties: false
@@ -4820,6 +4831,9 @@ components:
                 How many of `folder` are user home folders. A subset of `folder`, not a figure
                 beside it. The search index never holds one, so this is part of what the index is
                 expected to be short by.
+            valueConstraint:
+              type: integer
+              format: int64
         opensearch:
           allOf:
           - $ref: "#/components/schemas/ArtifactCountsByType"
@@ -5264,6 +5278,9 @@ components:
           type: integer
           format: int64
         templateInstance:
+          type: integer
+          format: int64
+        valueConstraint:
           type: integer
           format: int64
     UserStat:

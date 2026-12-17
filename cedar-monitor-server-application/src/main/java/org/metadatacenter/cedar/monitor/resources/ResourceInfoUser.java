@@ -129,6 +129,7 @@ public class ResourceInfoUser extends AbstractMonitorResource {
 
     Map<String, Object> counts1 = new HashMap<>();
     counts1.put("field", getAccessibleSearchIndexDocumentCount(proxies, CedarResourceType.FIELD, cedarUser));
+    counts1.put("valueConstraint", getAccessibleSearchIndexDocumentCount(proxies, CedarResourceType.VALUE_CONSTRAINT, cedarUser));
     counts1.put("element", getAccessibleSearchIndexDocumentCount(proxies, CedarResourceType.ELEMENT, cedarUser));
     counts1.put("template", getAccessibleSearchIndexDocumentCount(proxies, CedarResourceType.TEMPLATE, cedarUser));
     counts1.put("templateInstance", getAccessibleSearchIndexDocumentCount(proxies, CedarResourceType.INSTANCE,
@@ -158,6 +159,7 @@ public class ResourceInfoUser extends AbstractMonitorResource {
 
     Map<String, Object> counts2 = new HashMap<>();
     counts2.put("field", getAccessibleSearchIndexDocumentCount(CedarResourceType.FIELD, cedarUser, ResourceRole.VIEWER, opensearch));
+    counts2.put("valueConstraint", getAccessibleSearchIndexDocumentCount(CedarResourceType.VALUE_CONSTRAINT, cedarUser, ResourceRole.VIEWER, opensearch));
     counts2.put("element", getAccessibleSearchIndexDocumentCount(CedarResourceType.ELEMENT, cedarUser, ResourceRole.VIEWER, opensearch));
     counts2.put("template", getAccessibleSearchIndexDocumentCount(CedarResourceType.TEMPLATE, cedarUser, ResourceRole.VIEWER, opensearch));
     counts2.put("templateInstance", getAccessibleSearchIndexDocumentCount(CedarResourceType.INSTANCE, cedarUser, ResourceRole.VIEWER, opensearch));
@@ -167,6 +169,7 @@ public class ResourceInfoUser extends AbstractMonitorResource {
 
     Map<String, Object> counts3 = new HashMap<>();
     counts3.put("field", getAccessibleSearchIndexDocumentCount(CedarResourceType.FIELD, cedarUser, ResourceRole.EDITOR, opensearch));
+    counts3.put("valueConstraint", getAccessibleSearchIndexDocumentCount(CedarResourceType.VALUE_CONSTRAINT, cedarUser, ResourceRole.EDITOR, opensearch));
     counts3.put("element", getAccessibleSearchIndexDocumentCount(CedarResourceType.ELEMENT, cedarUser, ResourceRole.EDITOR, opensearch));
     counts3.put("template", getAccessibleSearchIndexDocumentCount(CedarResourceType.TEMPLATE, cedarUser, ResourceRole.EDITOR, opensearch));
     counts3.put("templateInstance", getAccessibleSearchIndexDocumentCount(CedarResourceType.INSTANCE, cedarUser, ResourceRole.EDITOR, opensearch));
@@ -176,6 +179,7 @@ public class ResourceInfoUser extends AbstractMonitorResource {
 
     Map<String, Object> counts4 = new HashMap<>();
     counts4.put("field", getAccessibleSearchIndexDocumentCount(CedarResourceType.FIELD, cedarUser, ResourceRole.MANAGER, opensearch));
+    counts4.put("valueConstraint", getAccessibleSearchIndexDocumentCount(CedarResourceType.VALUE_CONSTRAINT, cedarUser, ResourceRole.MANAGER, opensearch));
     counts4.put("element", getAccessibleSearchIndexDocumentCount(CedarResourceType.ELEMENT, cedarUser, ResourceRole.MANAGER, opensearch));
     counts4.put("template", getAccessibleSearchIndexDocumentCount(CedarResourceType.TEMPLATE, cedarUser, ResourceRole.MANAGER, opensearch));
     counts4.put("templateInstance", getAccessibleSearchIndexDocumentCount(CedarResourceType.INSTANCE, cedarUser, ResourceRole.MANAGER, opensearch));

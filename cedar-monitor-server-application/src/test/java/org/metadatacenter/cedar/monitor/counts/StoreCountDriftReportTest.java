@@ -23,6 +23,7 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141773, 5612, 4899, 150644,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         5997);
   }
 
@@ -61,6 +62,7 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         5997);
 
     StoreCountDrift expansion = check(StoreCountDriftReport.of(s), "folders-expansion");
@@ -98,6 +100,7 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150_639,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         5997);
 
     StoreCountDrift instances = check(StoreCountDriftReport.of(s), "instances-mongo");
@@ -192,6 +195,7 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         5997);
 
     StoreCountDrift homes = check(StoreCountDriftReport.of(s), "user-home-folders");
@@ -212,6 +216,7 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         5997);
 
     StoreCountDriftReport report = StoreCountDriftReport.of(s);
@@ -232,6 +237,7 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         5997);
 
     StoreCountDrift users = check(StoreCountDriftReport.of(s), "users-keycloak");
@@ -247,6 +253,7 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         null);
 
     StoreCountDriftReport report = StoreCountDriftReport.of(s);
@@ -263,11 +270,12 @@ class StoreCountDriftReportTest {
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640,
         141693, 5307, 4831, 150640, 2374,
+        5, 5, 5,
         5659);
 
     StoreCountDriftReport report = StoreCountDriftReport.of(s);
 
-    assertEquals(12, report.totalChecks());
+    assertEquals(14, report.totalChecks());
     assertEquals(0, report.driftingChecks());
     assertEquals(0, report.unverifiedChecks());
     assertEquals(0, report.unavailableChecks());
@@ -282,17 +290,25 @@ class StoreCountDriftReportTest {
     StoreCountDriftReport report = StoreCountDriftReport.of(prod());
 
     assertEquals(DriftStatus.NOT_CHECKED, check(report, "system-folders").status());
-    assertEquals(14, report.checks().size());
-    assertEquals(12, report.totalChecks());
+    assertEquals(16, report.checks().size());
+    assertEquals(14, report.totalChecks());
   }
 
   @Test
   void theProdReadingHasFourDriftingRowsAndOneUnverifiable() {
     StoreCountDriftReport report = StoreCountDriftReport.of(prod());
 
-    assertEquals(12, report.totalChecks());
+    assertEquals(14, report.totalChecks());
     assertEquals(4, report.driftingChecks());
     assertEquals(1, report.unverifiedChecks());
     assertEquals(0, report.unavailableChecks());
+  }
+  @Test
+  void constraintDriftIsIndependentInEachStore() {
+    var report = StoreCountDriftReport.of(new StoreCountDriftReport.Snapshot(
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 6, 3, 0));
+    assertEquals(1L, check(report, "value-constraints-mongo").drift());
+    assertEquals(-2L, check(report, "value-constraints-opensearch").drift());
+    assertEquals(2, report.driftingChecks());
   }
 }

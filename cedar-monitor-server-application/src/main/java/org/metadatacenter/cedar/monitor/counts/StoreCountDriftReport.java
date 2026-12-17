@@ -55,6 +55,9 @@ public record StoreCountDriftReport(
       long openSearchTemplate,
       long openSearchInstance,
       long openSearchFolder,
+      long neo4jValueConstraint,
+      long mongoValueConstraint,
+      long openSearchValueConstraint,
       @Nullable Integer keycloakUser) {
   }
 
@@ -151,6 +154,8 @@ public record StoreCountDriftReport(
 
     checks.add(StoreCountDrift.exact("fields-mongo", "Fields", "neo4j", s.neo4jField(),
         "mongo", s.mongoField(), s.neo4jField(), STORE_LABELS, STORE_RULE, STORE_DRIFT_NOTE));
+    checks.add(StoreCountDrift.exact("value-constraints-mongo", "Value constraints", "neo4j", s.neo4jValueConstraint(),
+        "mongo", s.mongoValueConstraint(), s.neo4jValueConstraint(), STORE_LABELS, STORE_RULE, STORE_DRIFT_NOTE));
     checks.add(StoreCountDrift.exact("elements-mongo", "Element", "neo4j", s.neo4jElement(),
         "mongo", s.mongoElement(), s.neo4jElement(), STORE_LABELS, STORE_RULE, STORE_DRIFT_NOTE));
     checks.add(StoreCountDrift.exact("templates-mongo", "Templates", "neo4j", s.neo4jTemplate(),
@@ -160,6 +165,8 @@ public record StoreCountDriftReport(
 
     checks.add(StoreCountDrift.exact("fields-opensearch", "Fields", "neo4j", s.neo4jField(),
         "opensearch", s.openSearchField(), s.neo4jField(), INDEX_LABELS, INDEX_RULE, INDEX_DRIFT_NOTE));
+    checks.add(StoreCountDrift.exact("value-constraints-opensearch", "Value constraints", "neo4j", s.neo4jValueConstraint(),
+        "opensearch", s.openSearchValueConstraint(), s.neo4jValueConstraint(), INDEX_LABELS, INDEX_RULE, INDEX_DRIFT_NOTE));
     checks.add(StoreCountDrift.exact("elements-opensearch", "Element", "neo4j", s.neo4jElement(),
         "opensearch", s.openSearchElement(), s.neo4jElement(), INDEX_LABELS, INDEX_RULE, INDEX_DRIFT_NOTE));
     checks.add(StoreCountDrift.exact("templates-opensearch", "Templates", "neo4j", s.neo4jTemplate(),
