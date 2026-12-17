@@ -168,6 +168,30 @@ public class ResourceInfoArtifact extends AbstractMonitorResource {
     return artifactInfo(id, org.metadatacenter.model.CedarResourceType.INSTANCE);
   }
 
+  @GET
+  @Timed
+  @Path("/value-constraints/{" + PP_ID + "}")
+  @Operation(summary = "Get everything CEDAR knows about a value constraint",
+      description = "Gather what each store holds about one value constraint into a single answer: the workspace graph's record of it and its path, the computed report and permissions, and the OpenSearch document. "
+          + "Written for diagnosis rather than for an application: the point is to see the stores "
+          + "side by side, since a value constraint that behaves oddly usually has one store disagreeing with "
+          + "another. OpenSearch or Keycloak failing to answer leaves its value null and says why under the "
+          + "section's `unavailable`, rather than failing the request. The graph holds the subject itself, so "
+          + "without it the answer is a 503. An identifier nothing knows returns an empty answer with 200.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "What each store holds about the value constraint",
+          content = @Content(schema = @Schema(ref = "#/components/schemas/ArtifactDiagnosticReport"))),
+      @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
+      @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
+      @ApiResponse(responseCode = "503", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The graph, which holds the subject itself, could not be read"),
+      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
+  })
+  public Response getValueConstraintInfo(
+      @Parameter(description = "Identifier of the value constraint to report on, percent-encoded as one path segment.", required = true)
+      @PathParam(PP_ID) String id) throws CedarException {
+    return artifactInfo(id, org.metadatacenter.model.CedarResourceType.VALUE_CONSTRAINT);
+  }
+
   /**
    * The gate and the gather, shared by all four routes. The artifact kind resolves a bare UUID or
    * selector into its full IRI; once resolved, the identifier is untyped and every store is asked

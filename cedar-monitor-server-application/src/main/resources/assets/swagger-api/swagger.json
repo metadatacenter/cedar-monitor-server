@@ -2914,6 +2914,78 @@
         "tags" : [ "Diagnostics" ]
       }
     },
+    "/resources/value-constraints/{id}" : {
+      "get" : {
+        "description" : "Gather what each store holds about one value constraint into a single answer: the workspace graph's record of it and its path, the computed report and permissions, and the OpenSearch document. Written for diagnosis rather than for an application: the point is to see the stores side by side, since a value constraint that behaves oddly usually has one store disagreeing with another. OpenSearch or Keycloak failing to answer leaves its value null and says why under the section's `unavailable`, rather than failing the request. The graph holds the subject itself, so without it the answer is a 503. An identifier nothing knows returns an empty answer with 200.",
+        "operationId" : "getValueConstraintInfo",
+        "parameters" : [ {
+          "description" : "Identifier of the value constraint to report on, percent-encoded as one path segment.",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ArtifactDiagnosticReport"
+                }
+              }
+            },
+            "description" : "What each store holds about the value constraint"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller lacks the monitor read permission"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The graph, which holds the subject itself, could not be read"
+          }
+        },
+        "security" : [ {
+          "api_key" : [ ]
+        } ],
+        "summary" : "Get everything CEDAR knows about a value constraint",
+        "tags" : [ "Diagnostics" ]
+      }
+    },
     "/server-report/{server}/build" : {
       "get" : {
         "description" : "The version the named server's environment declares, together with the path and modification time of the artifact its JVM actually loaded, its uptime and its host.",
