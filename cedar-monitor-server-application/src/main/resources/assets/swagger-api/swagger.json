@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nFolders and artifacts use type-qualified selectors: `folders/<uuid>`, `templates/<uuid>`,\n`template-elements/<uuid>`, `template-fields/<uuid>`, or `template-instances/<uuid>`.\nTyped routes include the type once, for example `/templates/<uuid>`. Query parameters and\ncommand-body selectors retain the type, including folder parameters. Percent-encoded full\nIRIs remain accepted for compatibility. Stored document identities and references remain\nfull IRIs; legacy repository hosts must remain absolute until their data is migrated.\n\nThe monitor server reports on the rest of CEDAR: how deep the work queues are, how much each\nstore holds, whether a given server considers itself healthy, and what artifact a given string\nrefers to.\n\nEverything here is read-only and needs the monitor read permission. The counts are meant to be\nread against each other: the workspace graph is authoritative, and the search index disagreeing\nwith it is how a half-finished reindex shows itself.\n\nThe log listings under `/logs/explorer` and `/logs/usage` page by `limit` and `offset`. The\nlimit defaults to 100 and may be at most 500; a larger one is refused with 400. Each page\ncarries CEDAR's paging envelope: `request`, `totalCount`, `currentOffset` and `paging`, the\nlinks to the first, previous, next and last pages. The raw request and Cypher logs stop\ncounting at a ceiling. Their pages then carry `countCapped` as true, `totalCount` is a lower\nbound, and there is no `last` link.\n\nThe raw rows of `POST /logs/query` are the exception. They are a keyset walk rather than an\noffset-paged listing and do not use the envelope. A page's `nextCursor`, of the form\n`\"<iso-8601 instant>,<row id>\"`, is sent back as `cursor` to read the next page, and its limit\nmay be up to 2000.\n",
     "title" : "CEDAR Monitor Server API",
-    "version" : "3.0.9"
+    "version" : "3.0.10"
   },
   "paths" : {
     "/" : {
@@ -2914,6 +2914,78 @@
         "tags" : [ "Diagnostics" ]
       }
     },
+    "/resources/value-constraints/{id}" : {
+      "get" : {
+        "description" : "Gather what each store holds about one value constraint into a single answer: the workspace graph's record of it and its path, the computed report and permissions, and the OpenSearch document. Written for diagnosis rather than for an application: the point is to see the stores side by side, since a value constraint that behaves oddly usually has one store disagreeing with another. OpenSearch or Keycloak failing to answer leaves its value null and says why under the section's `unavailable`, rather than failing the request. The graph holds the subject itself, so without it the answer is a 503. An identifier nothing knows returns an empty answer with 200.",
+        "operationId" : "getValueConstraintInfo",
+        "parameters" : [ {
+          "description" : "Identifier of the value constraint to report on, percent-encoded as one path segment.",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ArtifactDiagnosticReport"
+                }
+              }
+            },
+            "description" : "What each store holds about the value constraint"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller lacks the monitor read permission"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The graph, which holds the subject itself, could not be read"
+          }
+        },
+        "security" : [ {
+          "api_key" : [ ]
+        } ],
+        "summary" : "Get everything CEDAR knows about a value constraint",
+        "tags" : [ "Diagnostics" ]
+      }
+    },
     "/server-report/{server}/build" : {
       "get" : {
         "description" : "The version the named server's environment declares, together with the path and modification time of the artifact its JVM actually loaded, its uptime and its host.",
@@ -3405,6 +3477,10 @@
           "template" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "valueConstraint" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -3458,7 +3534,7 @@
           "resourceType" : {
             "type" : "string",
             "description" : "The kind the graph recorded for the identifier.",
-            "enum" : [ "field", "element", "template", "instance" ]
+            "enum" : [ "field", "value-constraint", "element", "template", "instance" ]
           }
         }
       },
@@ -3514,13 +3590,13 @@
           "errorKey" : {
             "type" : "string",
             "description" : "Stable machine-readable error identifier.",
-            "enum" : [ "templateElementNotCreated", "templateElementNotFound", "templateElementNotDeleted", "templateElementNotUpdated", "templateElementsNotListed", "templateFieldNotCreated", "templateFieldNotFound", "templateFieldNotDeleted", "templateFieldNotUpdated", "templateFieldsNotListed", "templateNotCreated", "templateNotFound", "templateNotDeleted", "templateNotUpdated", "templatesNotListed", "templateInstanceNotCreated", "templateInstanceNotFound", "templateInstanceNotDeleted", "templateInstanceNotUpdated", "templateInstancesNotListed", "noReadAccessToResource", "noWriteAccessToResource", "noReadAccessToFolder", "noWriteAccessToFolder", "noReadAccessToTemplate", "noWriteAccessToTemplate", "noReadAccessToTemplateElement", "noWriteAccessToTemplateElement", "noReadAccessToTemplateField", "noWriteAccessToTemplateField", "noReadAccessToTemplateInstance", "noWriteAccessToTemplateInstance", "noReadAccessToArtifact", "noWriteAccessToArtifact", "noReadAccessToCategory", "noWriteAccessToCategory", "folderNotFound", "artifactNotFound", "artifactPreconditionRequired", "artifactHasMovedOn", "verbatimWriteRefused", "nodeNotFound", "unknownResourceType", "missingParameter", "invalidInput", "sourceFolderNotFound", "sourceResourceNotFound", "targetFolderNotFound", "nodeNotMoved", "groupNotFound", "userNotFound", "uniqueConstraintCollision", "invalidData", "notAuthorized", "permissionMissing", "tokenInvalid", "userInfoLoadByTokenFailed", "userInfoLoadByApiKeyFailed", "cedarUserNotFound", "authorizationNotFound", "permissionNotOwned", "authorizationTypeUnknown", "apiKeyNotFound", "tokenMissing", "tokenExpired", "parentFolderNotSpecified", "parentFolderSpecifiedTwice", "pathNotNormalized", "parentFolderNotFound", "updateInvalidFolderName", "createInvalidFolderName", "nodeAlreadyPresent", "folderNotCreated", "missingNameAndDescription", "missingData", "folderNotDeleted", "artifactNotDeleted", "resourceNotCreated", "invalidResourceType", "invalidArtifactType", "readOtherProfileForbidden", "updateOtherProfileForbidden", "folderCanNotBeDeleted", "folderCanNotBeChanged", "groupAlreadyPresent", "groupCanBeModifiedOnlyByGroupAdmin", "groupCanBeDeletedOnlyByGroupAdmin", "groupMembersCanBeReadOnlyByGroupAdmin", "groupRequiresAdministrator", "groupUsersNotUpdated", "specialGroupCanNotBeDeleted", "folderPermissionsCanNotBeChanged", "unknownInstanceOutputFormat", "folderCopyNotAllowed", "methodNotImplemented", "upstreamServerError", "nothingToDo", "parentCategoryNotFound", "categoryAlreadyPresent", "categoryNotFound", "categoryCanNotBeDeleted", "rootCategoryCanNotBeDeleted", "unableToAttachCategory", "unableToDetachCategory", "noCategoriesWereAttached", "malformedJsonRequestBody", "malformedSearchTerm", "publishedArtifactCanNotBeChanged", "publishedArtifactCanNotBeDeleted", "versioningOnlyOnLatest", "versioningOnlyByOwner", "nonVersionedArtifactType", "createDraftOnlyFromPublished", "publishOnlyDraft", "draftNotCreated", "contentNotValid", "doiNotSupportedByResourceType", "doiCanNotBeSetForEmptyAtId", "doiCanNotBeAltered", "doiCanNotBeSet", "doiAlreadyExists", "dataCiteDOIDisabled", "pinnedVersionUnavailable", "resourceNotFound", "rateLimitExceeded", "rateLimitUnavailable", "internalError", null ],
+            "enum" : [ "templateElementNotCreated", "templateElementNotFound", "templateElementNotDeleted", "templateElementNotUpdated", "templateElementsNotListed", "templateFieldNotCreated", "templateFieldNotFound", "templateFieldNotDeleted", "templateFieldNotUpdated", "templateFieldsNotListed", "templateNotCreated", "templateNotFound", "templateNotDeleted", "templateNotUpdated", "templatesNotListed", "templateInstanceNotCreated", "templateInstanceNotFound", "templateInstanceNotDeleted", "templateInstanceNotUpdated", "templateInstancesNotListed", "valueConstraintNotCreated", "valueConstraintNotFound", "valueConstraintNotDeleted", "valueConstraintNotUpdated", "valueConstraintsNotListed", "noReadAccessToResource", "noWriteAccessToResource", "noReadAccessToFolder", "noWriteAccessToFolder", "noReadAccessToTemplate", "noWriteAccessToTemplate", "noReadAccessToTemplateElement", "noWriteAccessToTemplateElement", "noReadAccessToTemplateField", "noWriteAccessToTemplateField", "noReadAccessToTemplateInstance", "noWriteAccessToTemplateInstance", "noReadAccessToValueConstraint", "noWriteAccessToValueConstraint", "noReadAccessToArtifact", "noWriteAccessToArtifact", "noReadAccessToCategory", "noWriteAccessToCategory", "folderNotFound", "artifactNotFound", "artifactPreconditionRequired", "artifactHasMovedOn", "verbatimWriteRefused", "nodeNotFound", "unknownResourceType", "missingParameter", "invalidInput", "sourceFolderNotFound", "sourceResourceNotFound", "targetFolderNotFound", "nodeNotMoved", "groupNotFound", "userNotFound", "uniqueConstraintCollision", "invalidData", "notAuthorized", "permissionMissing", "tokenInvalid", "userInfoLoadByTokenFailed", "userInfoLoadByApiKeyFailed", "cedarUserNotFound", "authorizationNotFound", "permissionNotOwned", "authorizationTypeUnknown", "apiKeyNotFound", "tokenMissing", "tokenExpired", "parentFolderNotSpecified", "parentFolderSpecifiedTwice", "pathNotNormalized", "parentFolderNotFound", "updateInvalidFolderName", "createInvalidFolderName", "nodeAlreadyPresent", "folderNotCreated", "missingNameAndDescription", "missingData", "folderNotDeleted", "artifactNotDeleted", "resourceNotCreated", "invalidResourceType", "invalidArtifactType", "readOtherProfileForbidden", "updateOtherProfileForbidden", "folderCanNotBeDeleted", "folderCanNotBeChanged", "groupAlreadyPresent", "groupCanBeModifiedOnlyByGroupAdmin", "groupCanBeDeletedOnlyByGroupAdmin", "groupMembersCanBeReadOnlyByGroupAdmin", "groupRequiresAdministrator", "groupUsersNotUpdated", "specialGroupCanNotBeDeleted", "folderPermissionsCanNotBeChanged", "unknownInstanceOutputFormat", "folderCopyNotAllowed", "methodNotImplemented", "upstreamServerError", "nothingToDo", "parentCategoryNotFound", "categoryAlreadyPresent", "categoryNotFound", "categoryCanNotBeDeleted", "rootCategoryCanNotBeDeleted", "unableToAttachCategory", "unableToDetachCategory", "noCategoriesWereAttached", "malformedJsonRequestBody", "malformedSearchTerm", "publishedArtifactCanNotBeChanged", "publishedArtifactCanNotBeDeleted", "versioningOnlyOnLatest", "versioningOnlyByOwner", "nonVersionedArtifactType", "createDraftOnlyFromPublished", "publishOnlyDraft", "draftNotCreated", "contentNotValid", "doiNotSupportedByResourceType", "doiCanNotBeSetForEmptyAtId", "doiCanNotBeAltered", "doiCanNotBeSet", "doiAlreadyExists", "dataCiteDOIDisabled", "pinnedVersionUnavailable", "resourceNotFound", "rateLimitExceeded", "rateLimitUnavailable", "internalError", null ],
             "nullable" : true
           },
           "errorReasonKey" : {
             "type" : "string",
             "description" : "More specific machine-readable reason for the error.",
-            "enum" : [ "nonEmptyFolder", "nonEmptyCategory", "userHomeFolder", "systemFolder", "templateReferencedInInstances", "validationError", "continuationExpired", null ],
+            "enum" : [ "alreadyPublished", "ambiguous-binding", "bindingAmbiguous", "bindingDatatypeMismatch", "bindingDependencyLimit", "bindingDepthExceeded", "bindingDetached", "bindingIdentityMismatch", "bindingSnapshotMismatch", "bindingSourceMissing", "bindingSourceNotPublished", "bindingSourceUnavailable", "bindingVerificationUnavailable", "bindingVersionMismatch", "bindingWritesDisabled", "compactBody", "compactNeedsYaml", "compositionDisabled", "definitionWritesDisabled", "dependency-limit", "dependency-unavailable", "detached-binding", "draftRequired", "emptyBody", "existingContentChanged", "forbidden-definition-key", "incompatible-datatype", "invalid-rule", "invalidCopy", "invalidCopySource", "invalidVersion", "jsonBodyRequired", "lifecycleChangeRefused", "lifecycleLinkChanged", "lifecycleLinkRefused", "lifecycleUnavailable", "malformed-reference", "malformed-snapshot", "malformedJson", "malformedYaml", "missing-datatype", "mixed-inline-and-bound", "model-version-conflict", "modelSupportUnavailable", "newDraftVersionRequired", "noRdfForm", "not-published", "notAFrozenPublication", "predecessorInvalid", "predecessorNotFound", "predecessorNotPublished", "predecessorRequired", "publicationRefused", "publishedStatusRequired", "referenceCheckUnavailable", "referenceOperandCopyUnavailable", "rejected-alias", "roundTripFailed", "snapshot-mismatch", "successorExists", "successorVersionRequired", "trustedServiceRequired", "unexpectedTransition", "unidentifiedBoundSchema", "unknown-key", "unpinnedTerminology", "unreadableYaml", "unresolved-reference", "unsupported-datatype", "unsupported-field-type", "unsupported-operator", "valueConstraintBinding", "version-mismatch", "versionBelowDraft", "versionNotAbovePredecessor", "wrong-reference-kind", "yamlConversionUnsupported", "nonEmptyFolder", "nonEmptyCategory", "userHomeFolder", "systemFolder", "templateReferencedInInstances", "validationError", "continuationExpired", null ],
             "nullable" : true
           },
           "errorType" : {
@@ -5372,7 +5448,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "folder", "field", "element", "template", "element-instance", "instance", "user", "group", "category", "message", "user-message", "process-type" ]
+            "enum" : [ "folder", "field", "value-constraint", "element", "template", "element-instance", "instance", "user", "group", "category", "message", "user-message", "process-type" ]
           },
           "uuid" : {
             "type" : "string"
@@ -5452,6 +5528,10 @@
                 "format" : "int64"
               },
               "template" : {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              "valueConstraint" : {
                 "type" : "integer",
                 "format" : "int64"
               }
@@ -5853,6 +5933,10 @@
               "template" : {
                 "type" : "integer",
                 "format" : "int64"
+              },
+              "valueConstraint" : {
+                "type" : "integer",
+                "format" : "int64"
               }
             }
           },
@@ -5907,6 +5991,10 @@
                 "type" : "integer",
                 "format" : "int64",
                 "description" : "How many of `folder` are user home folders. A subset of `folder`, not a figure\nbeside it. The search index never holds one, so this is part of what the index is\nexpected to be short by.\n"
+              },
+              "valueConstraint" : {
+                "type" : "integer",
+                "format" : "int64"
               }
             }
           },
@@ -6512,6 +6600,10 @@
             "format" : "int64"
           },
           "templateInstance" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valueConstraint" : {
             "type" : "integer",
             "format" : "int64"
           }

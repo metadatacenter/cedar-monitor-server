@@ -70,6 +70,7 @@ public class ResourceCountsOpenSearchResource extends AbstractMonitorResource {
     r.put("opensearch", opensearch);
 
     opensearch.put("field", openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.FIELD)));
+    opensearch.put("valueConstraint", openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.VALUE_CONSTRAINT)));
     opensearch.put("element", openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.ELEMENT)));
     opensearch.put("template", openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.TEMPLATE)));
     opensearch.put("instance", openSearchCount(() -> nodeSearchingService.getTotalCount(CedarResourceType.INSTANCE)));

@@ -218,6 +218,8 @@ public class StoreOutageMatrixTest {
     if (index == Index.ANSWERING) {
       JsonNode opensearch = JsonMapper.STRICT_MAPPER.readTree(response.body()).path("opensearch");
       Assertions.assertEquals(0, opensearch.path("template").asLong(-1), "the index's own count: " + opensearch);
+      Assertions.assertEquals(0, opensearch.path("valueConstraint").asLong(-1),
+          "a missing definition count must not look like an empty index");
     }
   }
 
@@ -253,7 +255,7 @@ public class StoreOutageMatrixTest {
     exchange.getRequestBody().readAllBytes();
     String path = exchange.getRequestURI().getPath();
     if (path.endsWith("/artifact-counts")) {
-      respond(exchange, 200, "{\"field\":0,\"element\":0,\"template\":0,\"instance\":0}");
+      respond(exchange, 200, "{\"field\":0,\"element\":0,\"template\":0,\"instance\":0,\"valueConstraint\":0}");
       return;
     }
     switch (INDEX.get()) {

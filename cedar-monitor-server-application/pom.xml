@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.metadatacenter</groupId>
     <artifactId>cedar-monitor-server</artifactId>
-    <version>3.0.9</version>
+    <version>3.0.10</version>
   </parent>
 
   <groupId>org.metadatacenter</groupId>
@@ -61,11 +61,6 @@
     <dependency>
       <groupId>org.metadatacenter</groupId>
       <artifactId>cedar-core-library</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>org.metadatacenter</groupId>
-      <artifactId>cedar-server-globals-library</artifactId>
     </dependency>
 
     <dependency>

@@ -651,6 +651,9 @@ components:
       type: object
       description: One count per artifact type.
       properties:
+        valueConstraint:
+          type: integer
+          format: int64
         field:
           type: integer
           format: int64
@@ -684,6 +687,7 @@ components:
           enum:
             - folder
             - field
+            - value-constraint
             - element
             - template
             - element-instance
@@ -800,6 +804,7 @@ components:
           description: The kind the graph recorded for the identifier.
           enum:
             - field
+            - value-constraint
             - element
             - template
             - instance
@@ -919,6 +924,9 @@ components:
       type: object
       description: One count per artifact type. Template instances are counted under `templateInstance`.
       properties:
+        valueConstraint:
+          type: integer
+          format: int64
         field:
           type: integer
           format: int64
@@ -1493,6 +1501,9 @@ components:
             folder:
               type: integer
               format: int64
+            valueConstraint:
+              type: integer
+              format: int64
             field:
               type: integer
               format: int64
@@ -1528,6 +1539,9 @@ components:
           type: object
           description: The artifact store, which holds no folders.
           properties:
+            valueConstraint:
+              type: integer
+              format: int64
             field:
               type: integer
               format: int64
@@ -1660,6 +1674,9 @@ components:
         opensearch:
           type: object
           properties:
+            valueConstraint:
+              type: integer
+              format: int64
             field:
               type: integer
               format: int64
