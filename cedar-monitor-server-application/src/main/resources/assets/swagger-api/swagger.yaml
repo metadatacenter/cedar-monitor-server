@@ -2841,6 +2841,7 @@ components:
           - bindingWritesDisabled
           - compactBody
           - compactNeedsYaml
+          - compositionDisabled
           - definitionWritesDisabled
           - dependency-limit
           - dependency-unavailable
