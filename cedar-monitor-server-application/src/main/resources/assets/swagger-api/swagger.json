@@ -3726,7 +3726,8 @@
             "type" : "string"
           },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           }
         }
       },
@@ -3740,7 +3741,8 @@
             "type" : "string"
           },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "type" : {
             "type" : "string",
@@ -3969,9 +3971,7 @@
             "type" : "array",
             "items" : {
               "type" : "object",
-              "additionalProperties" : {
-                "type" : "object"
-              }
+              "additionalProperties" : true
             }
           },
           "source" : {
@@ -4141,7 +4141,8 @@
             "format" : "int64"
           },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "table" : {
             "type" : "string"
@@ -4165,7 +4166,8 @@
             "format" : "int64"
           },
           "value" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           }
         }
       },
@@ -5131,7 +5133,8 @@
             "type" : "boolean"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "notes" : {
             "type" : "array",
@@ -5147,9 +5150,7 @@
             "type" : "array",
             "items" : {
               "type" : "object",
-              "additionalProperties" : {
-                "type" : "object"
-              }
+              "additionalProperties" : true
             }
           },
           "source" : {
@@ -6040,10 +6041,12 @@
             }
           },
           "newest" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "oldest" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "rowCount" : {
             "type" : "integer",
@@ -6419,10 +6422,12 @@
         "type" : "object",
         "properties" : {
           "component" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "detail" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "durationMs" : {
             "type" : "number",
@@ -6432,10 +6437,12 @@
             "type" : "string"
           },
           "label" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "localRequestId" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "offsetMs" : {
             "type" : "integer",
@@ -6443,11 +6450,13 @@
           },
           "startedAt" : {
             "type" : "string",
-            "format" : "date-time"
+            "format" : "date-time",
+            "nullable" : true
           },
           "status" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "nullable" : true
           }
         }
       },
