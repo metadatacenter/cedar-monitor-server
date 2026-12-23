@@ -469,6 +469,21 @@ public class LogListingPagingTest {
   }
 
   @Test
+  public void usageRefusesMalformedTimeBounds() throws Exception {
+    assertEquals(400, status("/logs/usage/summary?to=null"));
+    assertEquals(400, status("/logs/usage/endpoints?from=not-an-instant"));
+    assertEquals(400, status("/logs/usage/cypher?to=bad"));
+    assertEquals(400, status("/logs/usage/users?from=bad"));
+    assertEquals(400, status("/logs/usage/insights?to=null"));
+  }
+
+  @Test
+  public void queryRefusesNullGroupByEntry() throws Exception {
+    HttpResponse<String> response = postQuery("{\"table\":\"\",\"groupBy\":[null,null]}");
+    assertEquals(400, response.statusCode(), response.body());
+  }
+
+  @Test
   public void usageAcceptsALimitOf500() throws Exception {
     String range = RANGE;
     assertEquals(200, status("/logs/usage/endpoints?limit=500&" + range));

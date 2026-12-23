@@ -1726,7 +1726,7 @@
                 }
               }
             },
-            "description" : "The limit or offset is out of range"
+            "description" : "The limit or offset is out of range, or a bound was not an ISO-8601 instant"
           },
           "401" : {
             "content" : {
@@ -1756,7 +1756,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -1827,7 +1827,7 @@
                 }
               }
             },
-            "description" : "The limit or offset is out of range"
+            "description" : "The limit or offset is out of range, or a bound was not an ISO-8601 instant"
           },
           "401" : {
             "content" : {
@@ -1857,7 +1857,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -1899,6 +1899,16 @@
             },
             "description" : "The four pattern lists for the range"
           },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "A bound was not an ISO-8601 instant"
+          },
           "401" : {
             "content" : {
               "application/json" : {
@@ -1927,7 +1937,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -1969,6 +1979,16 @@
             },
             "description" : "Totals and the hourly series behind them"
           },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "A bound was not an ISO-8601 instant"
+          },
           "401" : {
             "content" : {
               "application/json" : {
@@ -1997,7 +2017,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -2068,7 +2088,7 @@
                 }
               }
             },
-            "description" : "The limit or offset is out of range"
+            "description" : "The limit or offset is out of range, or a bound was not an ISO-8601 instant"
           },
           "401" : {
             "content" : {
@@ -2098,7 +2118,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {

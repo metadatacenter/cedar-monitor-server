@@ -11,6 +11,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.metadatacenter.config.CedarConfig;
+import org.metadatacenter.error.CedarErrorPack;
+import org.metadatacenter.exception.CedarBadRequestException;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.cedar.monitor.paging.LogPages.CypherStatPage;
 import org.metadatacenter.cedar.monitor.paging.LogPages.EndpointStatPage;
@@ -32,6 +34,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -76,9 +79,10 @@ public class LogUsageResource extends AbstractMonitorResource {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Totals and the hourly series behind them",
           content = @Content(schema = @Schema(ref = "#/components/schemas/LogUsageSummary"))),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "A bound was not an ISO-8601 instant"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
-      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read, or a bound was not an ISO-8601 instant")
+      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response summary(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
@@ -109,10 +113,10 @@ public class LogUsageResource extends AbstractMonitorResource {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "A page of endpoints, busiest first",
           content = @Content(schema = @Schema(implementation = EndpointStatPage.class))),
-      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range"),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range, or a bound was not an ISO-8601 instant"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
-      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read, or a bound was not an ISO-8601 instant")
+      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response endpoints(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
@@ -148,10 +152,10 @@ public class LogUsageResource extends AbstractMonitorResource {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "A page of distinct statements, most executed first",
           content = @Content(schema = @Schema(implementation = CypherStatPage.class))),
-      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range"),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range, or a bound was not an ISO-8601 instant"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
-      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read, or a bound was not an ISO-8601 instant")
+      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response cypher(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
@@ -185,10 +189,10 @@ public class LogUsageResource extends AbstractMonitorResource {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "A page of callers, busiest first",
           content = @Content(schema = @Schema(implementation = UserStatPage.class))),
-      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range"),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range, or a bound was not an ISO-8601 instant"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
-      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read, or a bound was not an ISO-8601 instant")
+      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response users(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
@@ -226,9 +230,10 @@ public class LogUsageResource extends AbstractMonitorResource {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "The four pattern lists for the range",
           content = @Content(schema = @Schema(implementation = Insights.class))),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "A bound was not an ISO-8601 instant"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the monitor read permission"),
-      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read, or a bound was not an ISO-8601 instant")
+      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The log database could not be read")
   })
   public Response insights(
       @Parameter(description = "Inclusive lower bound, as an ISO-8601 instant in UTC. Defaults to seven days "
@@ -286,9 +291,14 @@ public class LogUsageResource extends AbstractMonitorResource {
   }
 
   /** Parse from/to ISO-8601 instants; default to the last 7 days. */
-  private static Instant[] range(String from, String to) {
-    Instant toI = to == null || to.isBlank() ? Instant.now() : Instant.parse(to);
-    Instant fromI = from == null || from.isBlank() ? toI.minus(7, ChronoUnit.DAYS) : Instant.parse(from);
-    return new Instant[]{fromI, toI};
+  private static Instant[] range(String from, String to) throws CedarBadRequestException {
+    try {
+      Instant toI = to == null || to.isBlank() ? Instant.now() : Instant.parse(to);
+      Instant fromI = from == null || from.isBlank() ? toI.minus(7, ChronoUnit.DAYS) : Instant.parse(from);
+      return new Instant[]{fromI, toI};
+    } catch (DateTimeParseException e) {
+      throw new CedarBadRequestException(new CedarErrorPack()
+          .message("from/to must be ISO-8601 instants (e.g. 2026-07-31T12:00:00Z): " + e.getParsedString()));
+    }
   }
 }
