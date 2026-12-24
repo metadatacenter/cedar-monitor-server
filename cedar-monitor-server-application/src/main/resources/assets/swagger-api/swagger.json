@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nFolders and artifacts use type-qualified selectors: `folders/<uuid>`, `templates/<uuid>`,\n`template-elements/<uuid>`, `template-fields/<uuid>`, or `template-instances/<uuid>`.\nTyped routes include the type once, for example `/templates/<uuid>`. Query parameters and\ncommand-body selectors retain the type, including folder parameters. Percent-encoded full\nIRIs remain accepted for compatibility. Stored document identities and references remain\nfull IRIs; legacy repository hosts must remain absolute until their data is migrated.\n\nThe monitor server reports on the rest of CEDAR: how deep the work queues are, how much each\nstore holds, whether a given server considers itself healthy, and what artifact a given string\nrefers to.\n\nEverything here is read-only and needs the monitor read permission. The counts are meant to be\nread against each other: the workspace graph is authoritative, and the search index disagreeing\nwith it is how a half-finished reindex shows itself.\n\nThe log listings under `/logs/explorer` and `/logs/usage` page by `limit` and `offset`. The\nlimit defaults to 100 and may be at most 500; a larger one is refused with 400. Each page\ncarries CEDAR's paging envelope: `request`, `totalCount`, `currentOffset` and `paging`, the\nlinks to the first, previous, next and last pages. The raw request and Cypher logs stop\ncounting at a ceiling. Their pages then carry `countCapped` as true, `totalCount` is a lower\nbound, and there is no `last` link.\n\nThe raw rows of `POST /logs/query` are the exception. They are a keyset walk rather than an\noffset-paged listing and do not use the envelope. A page's `nextCursor`, of the form\n`\"<iso-8601 instant>,<row id>\"`, is sent back as `cursor` to read the next page, and its limit\nmay be up to 2000.\n",
     "title" : "CEDAR Monitor Server API",
-    "version" : "3.0.11"
+    "version" : "3.0.12"
   },
   "paths" : {
     "/" : {
@@ -1726,7 +1726,7 @@
                 }
               }
             },
-            "description" : "The limit or offset is out of range"
+            "description" : "The limit or offset is out of range, or a bound was not an ISO-8601 instant"
           },
           "401" : {
             "content" : {
@@ -1756,7 +1756,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -1827,7 +1827,7 @@
                 }
               }
             },
-            "description" : "The limit or offset is out of range"
+            "description" : "The limit or offset is out of range, or a bound was not an ISO-8601 instant"
           },
           "401" : {
             "content" : {
@@ -1857,7 +1857,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -1899,6 +1899,16 @@
             },
             "description" : "The four pattern lists for the range"
           },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "A bound was not an ISO-8601 instant"
+          },
           "401" : {
             "content" : {
               "application/json" : {
@@ -1927,7 +1937,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -1969,6 +1979,16 @@
             },
             "description" : "Totals and the hourly series behind them"
           },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "A bound was not an ISO-8601 instant"
+          },
           "401" : {
             "content" : {
               "application/json" : {
@@ -1997,7 +2017,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -2068,7 +2088,7 @@
                 }
               }
             },
-            "description" : "The limit or offset is out of range"
+            "description" : "The limit or offset is out of range, or a bound was not an ISO-8601 instant"
           },
           "401" : {
             "content" : {
@@ -2098,7 +2118,7 @@
                 }
               }
             },
-            "description" : "The log database could not be read, or a bound was not an ISO-8601 instant"
+            "description" : "The log database could not be read"
           }
         },
         "security" : [ {
@@ -3590,7 +3610,7 @@
           "errorKey" : {
             "type" : "string",
             "description" : "Stable machine-readable error identifier.",
-            "enum" : [ "templateElementNotCreated", "templateElementNotFound", "templateElementNotDeleted", "templateElementNotUpdated", "templateElementsNotListed", "templateFieldNotCreated", "templateFieldNotFound", "templateFieldNotDeleted", "templateFieldNotUpdated", "templateFieldsNotListed", "templateNotCreated", "templateNotFound", "templateNotDeleted", "templateNotUpdated", "templatesNotListed", "templateInstanceNotCreated", "templateInstanceNotFound", "templateInstanceNotDeleted", "templateInstanceNotUpdated", "templateInstancesNotListed", "valueConstraintNotCreated", "valueConstraintNotFound", "valueConstraintNotDeleted", "valueConstraintNotUpdated", "valueConstraintsNotListed", "noReadAccessToResource", "noWriteAccessToResource", "noReadAccessToFolder", "noWriteAccessToFolder", "noReadAccessToTemplate", "noWriteAccessToTemplate", "noReadAccessToTemplateElement", "noWriteAccessToTemplateElement", "noReadAccessToTemplateField", "noWriteAccessToTemplateField", "noReadAccessToTemplateInstance", "noWriteAccessToTemplateInstance", "noReadAccessToValueConstraint", "noWriteAccessToValueConstraint", "noReadAccessToArtifact", "noWriteAccessToArtifact", "noReadAccessToCategory", "noWriteAccessToCategory", "folderNotFound", "artifactNotFound", "artifactPreconditionRequired", "artifactHasMovedOn", "verbatimWriteRefused", "nodeNotFound", "unknownResourceType", "missingParameter", "invalidInput", "sourceFolderNotFound", "sourceResourceNotFound", "targetFolderNotFound", "nodeNotMoved", "groupNotFound", "userNotFound", "uniqueConstraintCollision", "invalidData", "notAuthorized", "permissionMissing", "tokenInvalid", "userInfoLoadByTokenFailed", "userInfoLoadByApiKeyFailed", "cedarUserNotFound", "authorizationNotFound", "permissionNotOwned", "authorizationTypeUnknown", "apiKeyNotFound", "tokenMissing", "tokenExpired", "parentFolderNotSpecified", "parentFolderSpecifiedTwice", "pathNotNormalized", "parentFolderNotFound", "updateInvalidFolderName", "createInvalidFolderName", "nodeAlreadyPresent", "folderNotCreated", "missingNameAndDescription", "missingData", "folderNotDeleted", "artifactNotDeleted", "resourceNotCreated", "invalidResourceType", "invalidArtifactType", "readOtherProfileForbidden", "updateOtherProfileForbidden", "folderCanNotBeDeleted", "folderCanNotBeChanged", "groupAlreadyPresent", "groupCanBeModifiedOnlyByGroupAdmin", "groupCanBeDeletedOnlyByGroupAdmin", "groupMembersCanBeReadOnlyByGroupAdmin", "groupRequiresAdministrator", "groupUsersNotUpdated", "specialGroupCanNotBeDeleted", "folderPermissionsCanNotBeChanged", "unknownInstanceOutputFormat", "folderCopyNotAllowed", "methodNotImplemented", "upstreamServerError", "nothingToDo", "parentCategoryNotFound", "categoryAlreadyPresent", "categoryNotFound", "categoryCanNotBeDeleted", "rootCategoryCanNotBeDeleted", "unableToAttachCategory", "unableToDetachCategory", "noCategoriesWereAttached", "malformedJsonRequestBody", "malformedSearchTerm", "publishedArtifactCanNotBeChanged", "publishedArtifactCanNotBeDeleted", "versioningOnlyOnLatest", "versioningOnlyByOwner", "nonVersionedArtifactType", "createDraftOnlyFromPublished", "publishOnlyDraft", "draftNotCreated", "contentNotValid", "doiNotSupportedByResourceType", "doiCanNotBeSetForEmptyAtId", "doiCanNotBeAltered", "doiCanNotBeSet", "doiAlreadyExists", "dataCiteDOIDisabled", "pinnedVersionUnavailable", "resourceNotFound", "rateLimitExceeded", "rateLimitUnavailable", "internalError", null ],
+            "enum" : [ "templateElementNotCreated", "templateElementNotFound", "templateElementNotDeleted", "templateElementNotUpdated", "templateElementsNotListed", "templateFieldNotCreated", "templateFieldNotFound", "templateFieldNotDeleted", "templateFieldNotUpdated", "templateFieldsNotListed", "templateNotCreated", "templateNotFound", "templateNotDeleted", "templateNotUpdated", "templatesNotListed", "templateInstanceNotCreated", "templateInstanceNotFound", "templateInstanceNotDeleted", "templateInstanceNotUpdated", "templateInstancesNotListed", "valueConstraintNotCreated", "valueConstraintNotFound", "valueConstraintNotDeleted", "valueConstraintNotUpdated", "valueConstraintsNotListed", "noReadAccessToResource", "noWriteAccessToResource", "noReadAccessToFolder", "noWriteAccessToFolder", "noReadAccessToTemplate", "noWriteAccessToTemplate", "noReadAccessToTemplateElement", "noWriteAccessToTemplateElement", "noReadAccessToTemplateField", "noWriteAccessToTemplateField", "noReadAccessToTemplateInstance", "noWriteAccessToTemplateInstance", "noReadAccessToValueConstraint", "noWriteAccessToValueConstraint", "noReadAccessToArtifact", "noWriteAccessToArtifact", "noReadAccessToCategory", "noWriteAccessToCategory", "folderNotFound", "artifactNotFound", "artifactPreconditionRequired", "artifactHasMovedOn", "verbatimWriteRefused", "nodeNotFound", "unknownResourceType", "missingParameter", "invalidInput", "sourceFolderNotFound", "sourceResourceNotFound", "targetFolderNotFound", "nodeNotMoved", "groupNotFound", "userNotFound", "uniqueConstraintCollision", "invalidData", "notAuthorized", "permissionMissing", "tokenInvalid", "userInfoLoadByTokenFailed", "userInfoLoadByApiKeyFailed", "cedarUserNotFound", "authorizationNotFound", "permissionNotOwned", "authorizationTypeUnknown", "apiKeyNotFound", "tokenMissing", "tokenExpired", "parentFolderNotSpecified", "parentFolderSpecifiedTwice", "pathNotNormalized", "parentFolderNotFound", "updateInvalidFolderName", "createInvalidFolderName", "nodeAlreadyPresent", "folderNotCreated", "missingNameAndDescription", "missingData", "folderNotDeleted", "artifactNotDeleted", "resourceNotCreated", "invalidResourceType", "invalidArtifactType", "readOtherProfileForbidden", "updateOtherProfileForbidden", "folderCanNotBeDeleted", "folderCanNotBeChanged", "groupAlreadyPresent", "groupCanBeModifiedOnlyByGroupAdmin", "groupCanBeDeletedOnlyByGroupAdmin", "groupMembersCanBeReadOnlyByGroupAdmin", "groupRequiresAdministrator", "groupUsersNotUpdated", "specialGroupCanNotBeDeleted", "folderPermissionsCanNotBeChanged", "unknownInstanceOutputFormat", "folderCopyNotAllowed", "methodNotImplemented", "upstreamServerError", "nothingToDo", "parentCategoryNotFound", "categoryAlreadyPresent", "categoryNotFound", "categoryCanNotBeDeleted", "rootCategoryCanNotBeDeleted", "unableToAttachCategory", "categoryNotAttachable", "categoryHierarchyConflict", "unableToDetachCategory", "noCategoriesWereAttached", "malformedJsonRequestBody", "malformedSearchTerm", "publishedArtifactCanNotBeChanged", "publishedArtifactCanNotBeDeleted", "versioningOnlyOnLatest", "versioningOnlyByOwner", "nonVersionedArtifactType", "createDraftOnlyFromPublished", "publishOnlyDraft", "draftNotCreated", "contentNotValid", "doiNotSupportedByResourceType", "doiCanNotBeSetForEmptyAtId", "doiCanNotBeAltered", "doiCanNotBeSet", "doiAlreadyExists", "dataCiteDOIDisabled", "pinnedVersionUnavailable", "resourceNotFound", "rateLimitExceeded", "rateLimitUnavailable", "internalError", null ],
             "nullable" : true
           },
           "errorReasonKey" : {
@@ -3706,7 +3726,8 @@
             "type" : "string"
           },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           }
         }
       },
@@ -3720,7 +3741,8 @@
             "type" : "string"
           },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "type" : {
             "type" : "string",
@@ -3949,9 +3971,7 @@
             "type" : "array",
             "items" : {
               "type" : "object",
-              "additionalProperties" : {
-                "type" : "object"
-              }
+              "additionalProperties" : true
             }
           },
           "source" : {
@@ -4121,7 +4141,8 @@
             "format" : "int64"
           },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "table" : {
             "type" : "string"
@@ -4145,7 +4166,8 @@
             "format" : "int64"
           },
           "value" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           }
         }
       },
@@ -5111,7 +5133,8 @@
             "type" : "boolean"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "notes" : {
             "type" : "array",
@@ -5127,9 +5150,7 @@
             "type" : "array",
             "items" : {
               "type" : "object",
-              "additionalProperties" : {
-                "type" : "object"
-              }
+              "additionalProperties" : true
             }
           },
           "source" : {
@@ -6020,10 +6041,12 @@
             }
           },
           "newest" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "oldest" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "rowCount" : {
             "type" : "integer",
@@ -6399,10 +6422,12 @@
         "type" : "object",
         "properties" : {
           "component" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "detail" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "durationMs" : {
             "type" : "number",
@@ -6412,10 +6437,12 @@
             "type" : "string"
           },
           "label" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "localRequestId" : {
-            "type" : "string"
+            "type" : "string",
+            "nullable" : true
           },
           "offsetMs" : {
             "type" : "integer",
@@ -6423,11 +6450,13 @@
           },
           "startedAt" : {
             "type" : "string",
-            "format" : "date-time"
+            "format" : "date-time",
+            "nullable" : true
           },
           "status" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "nullable" : true
           }
         }
       },

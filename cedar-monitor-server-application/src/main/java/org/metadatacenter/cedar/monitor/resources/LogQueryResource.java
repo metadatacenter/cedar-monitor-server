@@ -277,6 +277,7 @@ public class LogQueryResource extends AbstractMonitorResource {
     public String getSource() { return source; }
     public boolean isExact() { return exact; }
     public java.util.List<org.metadatacenter.server.logging.query.LogQueryResults.ColumnMeta> getColumns() { return columns; }
+    @ArraySchema(schema = @Schema(type = "object", additionalProperties = Schema.AdditionalPropertiesValue.TRUE))
     public java.util.List<java.util.Map<String, Object>> getRows() { return rows; }
     public int getRowCount() { return rowCount; }
     public boolean isTruncated() { return truncated; }

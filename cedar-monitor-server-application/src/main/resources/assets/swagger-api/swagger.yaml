@@ -30,7 +30,7 @@ info:
     `"<iso-8601 instant>,<row id>"`, is sent back as `cursor` to read the next page, and its limit
     may be up to 2000.
   title: CEDAR Monitor Server API
-  version: 3.0.11
+  version: 3.0.12
 paths:
   /:
     get:
@@ -1305,7 +1305,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: The limit or offset is out of range
+          description: "The limit or offset is out of range, or a bound was not an\
+            \ ISO-8601 instant"
         "401":
           content:
             application/json:
@@ -1323,8 +1324,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: "The log database could not be read, or a bound was not an\
-            \ ISO-8601 instant"
+          description: The log database could not be read
       security:
       - api_key: []
       summary: Break a time range down by Cypher statement
@@ -1381,7 +1381,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: The limit or offset is out of range
+          description: "The limit or offset is out of range, or a bound was not an\
+            \ ISO-8601 instant"
         "401":
           content:
             application/json:
@@ -1399,8 +1400,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: "The log database could not be read, or a bound was not an\
-            \ ISO-8601 instant"
+          description: The log database could not be read
       security:
       - api_key: []
       summary: Break a time range down by endpoint
@@ -1438,6 +1438,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/Insights"
           description: The four pattern lists for the range
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: A bound was not an ISO-8601 instant
         "401":
           content:
             application/json:
@@ -1455,8 +1461,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: "The log database could not be read, or a bound was not an\
-            \ ISO-8601 instant"
+          description: The log database could not be read
       security:
       - api_key: []
       summary: Get the notable patterns in a time range
@@ -1490,6 +1495,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/LogUsageSummary"
           description: Totals and the hourly series behind them
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: A bound was not an ISO-8601 instant
         "401":
           content:
             application/json:
@@ -1507,8 +1518,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: "The log database could not be read, or a bound was not an\
-            \ ISO-8601 instant"
+          description: The log database could not be read
       security:
       - api_key: []
       summary: Get request volume and latency totals for a time range
@@ -1564,7 +1574,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: The limit or offset is out of range
+          description: "The limit or offset is out of range, or a bound was not an\
+            \ ISO-8601 instant"
         "401":
           content:
             application/json:
@@ -1582,8 +1593,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: "The log database could not be read, or a bound was not an\
-            \ ISO-8601 instant"
+          description: The log database could not be read
       security:
       - api_key: []
       summary: Break a time range down by caller
@@ -2794,6 +2804,8 @@ components:
           - categoryCanNotBeDeleted
           - rootCategoryCanNotBeDeleted
           - unableToAttachCategory
+          - categoryNotAttachable
+          - categoryHierarchyConflict
           - unableToDetachCategory
           - noCategoriesWereAttached
           - malformedJsonRequestBody
@@ -3018,6 +3030,7 @@ components:
           type: string
         note:
           type: string
+          nullable: true
     ColumnMeta:
       type: object
       properties:
@@ -3027,6 +3040,7 @@ components:
           type: string
         note:
           type: string
+          nullable: true
         type:
           type: string
           enum:
@@ -3202,8 +3216,7 @@ components:
           type: array
           items:
             type: object
-            additionalProperties:
-              type: object
+            additionalProperties: true
         source:
           type: string
         totalCount:
@@ -3348,6 +3361,7 @@ components:
           format: int64
         note:
           type: string
+          nullable: true
         table:
           type: string
         truncated:
@@ -3364,6 +3378,7 @@ components:
           format: int64
         value:
           type: string
+          nullable: true
     FilesystemUsage:
       type: object
       additionalProperties: false
@@ -4191,6 +4206,7 @@ components:
           type: boolean
         nextCursor:
           type: string
+          nullable: true
         notes:
           type: array
           items:
@@ -4202,8 +4218,7 @@ components:
           type: array
           items:
             type: object
-            additionalProperties:
-              type: object
+            additionalProperties: true
         source:
           type: string
         truncated:
@@ -4986,8 +5001,10 @@ components:
             $ref: "#/components/schemas/ColumnInfo"
         newest:
           type: string
+          nullable: true
         oldest:
           type: string
+          nullable: true
         rowCount:
           type: integer
           format: int64
@@ -5246,8 +5263,10 @@ components:
       properties:
         component:
           type: string
+          nullable: true
         detail:
           type: string
+          nullable: true
         durationMs:
           type: number
           format: double
@@ -5255,17 +5274,21 @@ components:
           type: string
         label:
           type: string
+          nullable: true
         localRequestId:
           type: string
+          nullable: true
         offsetMs:
           type: integer
           format: int64
         startedAt:
           type: string
           format: date-time
+          nullable: true
         status:
           type: integer
           format: int32
+          nullable: true
     UnmodelledEnvironmentReport:
       type: object
       additionalProperties: false
