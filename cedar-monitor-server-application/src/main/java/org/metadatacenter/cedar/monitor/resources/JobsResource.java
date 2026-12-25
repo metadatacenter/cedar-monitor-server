@@ -60,9 +60,8 @@ public class JobsResource extends AbstractMonitorResource {
   @GET
   @Timed
   @Operation(summary = "List the resource server's jobs",
-      description = "Relay the resource server's job listing: its search index rebuilds and value sets ontology "
-          + "imports, newest first, so the first job of a kind is the one running now or the one that ran last. "
-          + "For a rebuild, each job says how far it got: the phase, the count against its total, the breakdown "
+      description = "Relay the resource server's job listing: its search index rebuilds, newest first, "
+          + "so the first is the one running now or the one that ran last. Each job says how far it got: the phase, the count against its total, the breakdown "
           + "by resource type, the rate it is achieving and an estimate of when it will finish.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "One page of jobs",
@@ -73,8 +72,8 @@ public class JobsResource extends AbstractMonitorResource {
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   public Response listJobs(
-      @Parameter(description = "Return only jobs of this kind: search-index or value-sets-import. Omit it for both.",
-          schema = @Schema(allowableValues = {"search-index", "value-sets-import"}))
+      @Parameter(description = "Return only jobs of this kind. The resource server runs one kind, search-index.",
+          schema = @Schema(allowableValues = {"search-index"}))
       @QueryParam(QP_KIND) Optional<String> kind,
       @Parameter(description = "How many jobs to return, from 1 to 500. Defaults to 100.",
           schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))

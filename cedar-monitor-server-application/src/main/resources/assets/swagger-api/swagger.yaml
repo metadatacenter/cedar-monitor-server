@@ -477,23 +477,21 @@ paths:
       - Service diagnostics
   /jobs:
     get:
-      description: "Relay the resource server's job listing: its search index rebuilds\
-        \ and value sets ontology imports, newest first, so the first job of a kind\
-        \ is the one running now or the one that ran last. For a rebuild, each job\
-        \ says how far it got: the phase, the count against its total, the breakdown\
-        \ by resource type, the rate it is achieving and an estimate of when it will\
-        \ finish."
+      description: "Relay the resource server's job listing: its search index rebuilds,\
+        \ newest first, so the first is the one running now or the one that ran last.\
+        \ Each job says how far it got: the phase, the count against its total, the\
+        \ breakdown by resource type, the rate it is achieving and an estimate of\
+        \ when it will finish."
       operationId: listJobs
       parameters:
-      - description: "Return only jobs of this kind: search-index or value-sets-import.\
-          \ Omit it for both."
+      - description: "Return only jobs of this kind. The resource server runs one\
+          \ kind, search-index."
         in: query
         name: kind
         schema:
           type: string
           enum:
           - search-index
-          - value-sets-import
       - description: "How many jobs to return, from 1 to 500. Defaults to 100."
         in: query
         name: limit
@@ -3654,7 +3652,6 @@ components:
           type: string
           enum:
           - PENDING
-          - LOADING_VALUE_SETS
           - ENUMERATING
           - COMPARING
           - INDEXING
@@ -3793,22 +3790,12 @@ components:
           type: string
           format: date-time
           nullable: true
-        importStatus:
-          type: string
-          description: A value sets import's state under the name the caDSR ingestor
-            reads.
-          enum:
-          - NOT_YET_INITIATED
-          - IN_PROGRESS
-          - COMPLETE
-          - ERROR
         jobId:
           type: string
         kind:
           type: string
           enum:
           - search-index
-          - value-sets-import
           - inclusion-subgraph
         overdue:
           type: boolean
