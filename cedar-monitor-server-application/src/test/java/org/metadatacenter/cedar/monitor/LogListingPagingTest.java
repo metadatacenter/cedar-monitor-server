@@ -134,7 +134,25 @@ public class LogListingPagingTest {
   public void emptyTheLogTables() throws Exception {
     try (Connection c = connect(); Statement s = c.createStatement()) {
       for (String table : TABLES) {
-        s.execute("TRUNCATE TABLE " + table);
+        truncate(s, table);
+      }
+    }
+  }
+
+  /**
+   * MariaDB 11.4.5 gives up on a TRUNCATE after 0.7 seconds, whatever the configured lock wait, when a background
+   * purge still refers to the table. It reports a lock wait timeout and leaves the table as it was, so the statement
+   * can be repeated.
+   */
+  private static void truncate(Statement statement, String table) throws SQLException {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        statement.execute("TRUNCATE TABLE " + table);
+        return;
+      } catch (SQLException e) {
+        if (attempt == 10 || e.getErrorCode() != 1205) {
+          throw e;
+        }
       }
     }
   }

@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nFolders and artifacts use type-qualified selectors: `folders/<uuid>`, `templates/<uuid>`,\n`template-elements/<uuid>`, `template-fields/<uuid>`, or `template-instances/<uuid>`.\nTyped routes include the type once, for example `/templates/<uuid>`. Query parameters and\ncommand-body selectors retain the type, including folder parameters. Percent-encoded full\nIRIs remain accepted for compatibility. Stored document identities and references remain\nfull IRIs; legacy repository hosts must remain absolute until their data is migrated.\n\nThe monitor server reports on the rest of CEDAR: how deep the work queues are, how much each\nstore holds, whether a given server considers itself healthy, and what artifact a given string\nrefers to.\n\nEverything here is read-only and needs the monitor read permission. The counts are meant to be\nread against each other: the workspace graph is authoritative, and the search index disagreeing\nwith it is how a half-finished reindex shows itself.\n\nThe log listings under `/logs/explorer` and `/logs/usage` page by `limit` and `offset`. The\nlimit defaults to 100 and may be at most 500; a larger one is refused with 400. Each page\ncarries CEDAR's paging envelope: `request`, `totalCount`, `currentOffset` and `paging`, the\nlinks to the first, previous, next and last pages. The raw request and Cypher logs stop\ncounting at a ceiling. Their pages then carry `countCapped` as true, `totalCount` is a lower\nbound, and there is no `last` link.\n\nThe raw rows of `POST /logs/query` are the exception. They are a keyset walk rather than an\noffset-paged listing and do not use the envelope. A page's `nextCursor`, of the form\n`\"<iso-8601 instant>,<row id>\"`, is sent back as `cursor` to read the next page, and its limit\nmay be up to 2000.\n",
     "title" : "CEDAR Monitor Server API",
-    "version" : "3.0.13"
+    "version" : "3.0.14"
   },
   "paths" : {
     "/" : {
@@ -660,15 +660,15 @@
     },
     "/jobs" : {
       "get" : {
-        "description" : "Relay the resource server's job listing: its search index rebuilds and value sets ontology imports, newest first, so the first job of a kind is the one running now or the one that ran last. For a rebuild, each job says how far it got: the phase, the count against its total, the breakdown by resource type, the rate it is achieving and an estimate of when it will finish.",
+        "description" : "Relay the resource server's job listing: its search index rebuilds, newest first, so the first is the one running now or the one that ran last. Each job says how far it got: the phase, the count against its total, the breakdown by resource type, the rate it is achieving and an estimate of when it will finish.",
         "operationId" : "listJobs",
         "parameters" : [ {
-          "description" : "Return only jobs of this kind: search-index or value-sets-import. Omit it for both.",
+          "description" : "Return only jobs of this kind. The resource server runs one kind, search-index.",
           "in" : "query",
           "name" : "kind",
           "schema" : {
             "type" : "string",
-            "enum" : [ "search-index", "value-sets-import" ]
+            "enum" : [ "search-index" ]
           }
         }, {
           "description" : "How many jobs to return, from 1 to 500. Defaults to 100.",
@@ -4502,7 +4502,7 @@
           },
           "phase" : {
             "type" : "string",
-            "enum" : [ "PENDING", "LOADING_VALUE_SETS", "ENUMERATING", "COMPARING", "INDEXING", "VERIFYING", "PROMOTING", "DONE" ]
+            "enum" : [ "PENDING", "ENUMERATING", "COMPARING", "INDEXING", "VERIFYING", "PROMOTING", "DONE" ]
           },
           "phaseDescription" : {
             "type" : "string",
@@ -4656,17 +4656,12 @@
             "format" : "date-time",
             "nullable" : true
           },
-          "importStatus" : {
-            "type" : "string",
-            "description" : "A value sets import's state under the name the caDSR ingestor reads.",
-            "enum" : [ "NOT_YET_INITIATED", "IN_PROGRESS", "COMPLETE", "ERROR" ]
-          },
           "jobId" : {
             "type" : "string"
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "search-index", "value-sets-import", "inclusion-subgraph" ]
+            "enum" : [ "search-index", "inclusion-subgraph" ]
           },
           "overdue" : {
             "type" : "boolean"
