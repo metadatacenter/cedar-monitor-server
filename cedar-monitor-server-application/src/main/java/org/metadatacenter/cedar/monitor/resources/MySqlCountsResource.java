@@ -83,12 +83,18 @@ public class MySqlCountsResource extends AbstractMonitorResource {
    * Connection properties carried over from the datasource configuration.
    *
    * <p>The configuration mixes JDBC settings with Hibernate ones, and the driver rejects what it
-   * does not recognize, so only these three are passed through. {@code createDatabaseIfNotExist} is
-   * excluded on purpose as well as by omission: a read-only report is the last thing that should
-   * bring a database into existence as a side effect of someone opening a page.
+   * does not recognize, so only these JDBC TLS/timezone properties are passed through.
+   * {@code createDatabaseIfNotExist} is excluded on purpose as well as by omission: a read-only
+   * report is the last thing that should bring a database into existence as a side effect of
+   * someone opening a page.
    */
-  private static final Set<String> DRIVER_PROPERTIES =
-      Set.of("useSSL", "allowPublicKeyRetrieval", "serverTimezone");
+  private static final Set<String> DRIVER_PROPERTIES = Set.of(
+      "sslMode",
+      "allowPublicKeyRetrieval",
+      "serverTimezone",
+      "trustCertificateKeyStoreUrl",
+      "trustCertificateKeyStorePassword",
+      "trustCertificateKeyStoreType");
 
   /**
    * Seconds any one statement may run. A monitoring page that hangs is worse than one that reports
@@ -194,6 +200,10 @@ public class MySqlCountsResource extends AbstractMonitorResource {
   }
 
   private Connection connect(HibernateConfig config) throws SQLException {
+    return DriverManager.getConnection(config.getUrl(), buildDriverProperties(config));
+  }
+
+  static Properties buildDriverProperties(HibernateConfig config) {
     Properties properties = new Properties();
     if (config.getUser() != null) {
       properties.setProperty("user", config.getUser());
@@ -204,12 +214,12 @@ public class MySqlCountsResource extends AbstractMonitorResource {
     Map<String, String> configured = config.getProperties();
     if (configured != null) {
       configured.forEach((key, value) -> {
-        if (DRIVER_PROPERTIES.contains(key) && value != null) {
+        if (DRIVER_PROPERTIES.contains(key) && value != null && !value.isBlank()) {
           properties.setProperty(key, value);
         }
       });
     }
-    return DriverManager.getConnection(config.getUrl(), properties);
+    return properties;
   }
 
   private List<String> readTables(Connection connection, String sourceId, boolean exact,
